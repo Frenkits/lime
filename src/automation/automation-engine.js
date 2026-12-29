@@ -34,7 +34,7 @@ if(s.t==='repeat'){const outer=c.errors;let last=[];for(let i=0;i<Math.min(20,s.
 if(s.t==='set'){const v=expand(c,s.value);c.vars[s.name]=s.op==='+'?(Number(c.vars[s.name])||0)+(Number(v)||0):v;return}
 if(s.t==='log')return say(c,expand(c,s.text));
 if(s.t==='ai'){const p=expand(c,s.prompt);return p.trim()?useAi(c,p):say(c,'richiesta AI vuota')}
-if(s.t==='commit'){if(!S.git)return say(c,'Git non è attivo in questo progetto: nessun commit.');try{await commit(expand(c,s.message));say(c,'commit creato')}catch(e){say(c,'commit non fatto: '+e.message)}return}
+if(s.t==='commit'){if(!S.git)return say(c,'Git non è attivo in questo progetto: nessun commit.');try{await commit(expand(c,s.message),{all:true});say(c,'commit creato')}catch(e){say(c,'commit non fatto: '+e.message)}return}
 if(s.t==='call'){const other=S.autos.find(a=>a.name===s.flow);if(!other)return say(c,'automazione “'+s.flow+'” non trovata');
 if(++c.depth>5)throw new Error('le automazioni si richiamano tra loro.');await list(c,other.steps);c.depth--;return}
 if(s.t==='plugin'){c.plugin=s.id;const ok=await runPlugin(s.id,s.command);c.plugin=null;if(!ok){c.errors.push('plugin non riuscito');say(c,'il comando “'+s.command+'” non è riuscito (plugin assente, disattivato o in errore)')}else say(c,'eseguito il comando “'+s.command+'”');return}

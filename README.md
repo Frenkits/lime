@@ -103,7 +103,8 @@ Git vero (commit, branch, merge) salvato nel browser, **separato per ogni proget
 
 - **Inizializza Git**: crea il repository e il primo commit. Ti chiede il nome da scrivere nei commit.
 - **Modifiche**: clicca un file per vedere le differenze, `↶` per tornare all'ultimo commit.
-- **Commit**: scrivi un messaggio e premi Invio o **Commit**. Vengono salvati tutti i file del progetto.
+- **Aggiunta (git add)**: spunta i file da mettere nel prossimo commit, oppure **Aggiungi tutto**. Se non spunti niente, il commit prende tutto. Viene salvato il contenuto che il file ha al momento del commit.
+- **Commit**: scrivi un messaggio e premi Invio o **Commit**.
 - **Branch**: clicca **Branch: main** per crearne, cambiarli, unirli o eliminarli.
 - **Conflitti**: se due branch cambiano le stesse righe, nel file compaiono `<<<<<<<`, `=======`, `>>>>>>>`. Tieni il testo giusto, cancella i segni e fai il commit. Oppure **Annulla merge**.
 - **Cronologia**: gli ultimi 30 commit; cliccane uno per vedere cosa ha cambiato.
@@ -111,7 +112,19 @@ Git vero (commit, branch, merge) salvato nel browser, **separato per ogni proget
 
 Per cambiare branch o fare un merge serve non avere modifiche in sospeso. Prima di sostituire i file LIME crea uno snapshot.
 
-**Limiti:** non c'è collegamento con GitHub (niente clone, push o pull). La cronologia sta solo in questo browser: non è inclusa in **Esporta progetto** né nella copia di un progetto duplicato.
+La cronologia sta in questo browser: non è inclusa in **Esporta progetto** né nella copia di un progetto duplicato. Il push su GitHub la mette al sicuro.
+
+### GitHub
+
+1. Nella scheda **Git** premi **Collega GitHub**, crea il token dal link, incollalo e premi **Collega**. Il token si dimentica quando chiudi LIME; con una passphrase viene salvato cifrato.
+2. **Crea repository su GitHub**: mentre scrivi il nome LIME controlla se è libero sul tuo account. Scegli privato (consigliato) o pubblico.
+3. **Push** invia i commit del branch attuale. **Pull** scarica quelli fatti altrove e li unisce.
+
+Dal terminale: `git add FILE` o `.`, `git reset FILE`, `git push`, `git pull`, `git remote`.
+
+- Il token va solo a `api.github.com`. I plugin non possono leggerlo. Non scriverlo in chat e non metterlo nei file del progetto.
+- Il push non sovrascrive mai commit che non hai: ti chiede prima il Pull.
+- **Cosa non fa:** clonare o collegare un repository già esistente, pull request, file non di testo, inviare l'eliminazione di un branch.
 
 ## Plugin
 
@@ -290,7 +303,7 @@ GitHub Pages condivide la memoria del browser tra tutti i siti di `TUONOME.githu
 src/
   core/            stato, eventi, installazione e aggiornamenti
   editor/          editor, schede, explorer, sintassi
-  git/             repository, merge e pannello Git
+  git/             repository, merge, GitHub e pannello Git
   plugins/         sandbox, SDK, permessi e pannello
   ai/              adapters, core, agents, local, security, usage
   automation/      motore, nodi, esecuzione
@@ -308,7 +321,7 @@ public/            manifest, icone, service worker
 
 ## Cosa LIME non fa ancora
 
-- Git solo locale: niente GitHub, clone, push o pull.
+- Niente clone di repository esistenti né pull request.
 - Nessun accesso ai file o al terminale del computer.
 - Niente split, breadcrumbs o estensioni di linguaggio.
 - Niente debugger né negozio di plugin.

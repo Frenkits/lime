@@ -41,11 +41,11 @@ const head=async r=>{try{return await lib.git.resolveRef({...r,ref:'HEAD'})}catc
 function changesBetween(from,to){return[...new Set([...Object.keys(from),...Object.keys(to)])].sort().filter(n=>from[n]!==to[n]).map(name=>({name,state:!(name in from)?'nuovo':!(name in to)?'eliminato':'modificato',before:from[name]??'',after:to[name]??''}))}
 const changes=async r=>changesBetween(await readFiles(r,await head(r)),S.files);
 // Sostituisce i file di lavoro, con uno snapshot per tornare indietro.
-function setFiles(files,label){snapshot(label);S.files={...files};S.open=S.open.filter(n=>Object.hasOwn(files,n));if(!Object.hasOwn(files,S.active))S.active=S.open[0]||Object.keys(files).sort()[0]||'';
+function setFiles(files,label){snapshot(label);if(S.git)S.git.staged=[];S.files={...files};S.open=S.open.filter(n=>Object.hasOwn(files,n));if(!Object.hasOwn(files,S.active))S.active=S.open[0]||Object.keys(files).sort()[0]||'';
 if(S.active&&!S.open.includes(S.active))S.open.push(S.active);render()}
 async function mustBeClean(r){if(S.git.merging)throw new Error('c’è un merge da completare: fai il commit o annullalo.');
 if((await changes(r)).length)throw new Error('hai modifiche non salvate in un commit. Fai il commit o annullale.')}
-async function makeCommit(r,message,parents){const tree=await writeTree(r,S.files),who={...author(),timestamp:Math.floor(Date.now()/1000),timezoneOffset:new Date().getTimezoneOffset()};
+async function makeCommit(r,message,parents,files=S.files){const tree=await writeTree(r,files),who={...author(),timestamp:Math.floor(Date.now()/1000),timezoneOffset:new Date().getTimezoneOffset()};
 const oid=await lib.git.writeCommit({...r,commit:{tree,parent:parents,author:who,committer:who,message:message.trim()+'\n'}});
 await lib.git.writeRef({...r,ref:'refs/heads/'+await branchName(r),value:oid,force:true});return oid}
 
@@ -53,17 +53,26 @@ const init=()=>task(async r=>{await r.fs.promises.mkdir(r.dir).catch(()=>{});
 await lib.git.init({...r,defaultBranch:'main'});S.git={merging:null};
 if(Object.keys(S.files).length)await makeCommit(r,'Primo commit',[]);await r.fs.promises.flush();persist();emit('git:changed')},{write:'init'});
 
+// Commit che stanno qui ma non ancora su GitHub.
+async function unsent(r,oid){const map=S.git.remote?.map,seen=new Set(),queue=oid?[oid]:[];while(queue.length&&seen.size<200){const o=queue.pop();if(seen.has(o)||map?.[o])continue;seen.add(o);queue.push(...(await lib.git.readCommit({...r,oid:o})).commit.parent)}return seen.size}
+const stagedNow=list=>(S.git.staged||[]).filter(n=>list.some(f=>f.name===n));
 const status=()=>task(async r=>{let branches;try{branches=await lib.git.listBranches({...r})}catch{branches=[]}
 const oid=await head(r);if(!oid&&!await r.fs.promises.stat(r.gitdir+'/HEAD').catch(()=>null))return{lost:true};
-const log=oid?await lib.git.log({...r,ref:'HEAD',depth:30}):[],branch=await branchName(r);
+const log=oid?await lib.git.log({...r,ref:'HEAD',depth:30}):[],branch=await branchName(r),list=await changes(r);
 if(!branches.includes(branch))branches.push(branch);
-return{branch,branches,changes:await changes(r),merging:S.git.merging,log:log.map(x=>({oid:x.oid,message:x.commit.message.trim(),author:x.commit.author.name,time:x.commit.author.timestamp*1000,parents:x.commit.parent}))}},{write:false});
+return{branch,branches,changes:list,staged:stagedNow(list),merging:S.git.merging,remote:S.git.remote||null,ahead:S.git.remote?await unsent(r,oid):0,log:log.map(x=>({oid:x.oid,message:x.commit.message.trim(),author:x.commit.author.name,time:x.commit.author.timestamp*1000,parents:x.commit.parent}))}},{write:false});
 
-const commit=message=>task(async r=>{if(!message.trim())throw new Error('scrivi un messaggio per il commit.');
-const m=S.git.merging,parent=await head(r);
+// "git add": sceglie cosa entra nel prossimo commit. Senza scelte, il commit prende tutto.
+const stage=(names,on=true)=>task(async r=>{const list=await changes(r),all=names.includes('.'),wanted=all?list.map(f=>f.name):names;
+for(const n of wanted)if(!list.some(f=>f.name===n))throw new Error('“'+n+'” non ha modifiche.');
+const set=new Set(stagedNow(list));for(const n of wanted)on?set.add(n):set.delete(n);S.git.staged=all&&!on?[]:[...set];persist();emit('git:changed');return S.git.staged});
+
+const commit=(message,{all=false}={})=>task(async r=>{if(!message.trim())throw new Error('scrivi un messaggio per il commit.');
+const m=S.git.merging,parent=await head(r);let files=S.files;
 if(m){const bad=m.conflicts.filter(n=>/^(<{7}|>{7}) /m.test(S.files[n]??''));if(bad.length)throw new Error('ci sono ancora segni di conflitto in '+bad.join(', ')+'.')}
-else if(!(await changes(r)).length)throw new Error('non c’è niente di nuovo da salvare.');
-const oid=await makeCommit(r,message,m?[parent,m.oid]:parent?[parent]:[]);S.git.merging=null;persist();emit('git:commit',message.trim().split('\n')[0]);emit('git:changed');return oid});
+else{const list=await changes(r);if(!list.length)throw new Error('non c’è niente di nuovo da salvare.');
+const picked=all?[]:stagedNow(list);if(picked.length){files=await readFiles(r,parent);for(const n of picked)if(Object.hasOwn(S.files,n))files[n]=S.files[n];else delete files[n]}}
+const oid=await makeCommit(r,message,m?[parent,m.oid]:parent?[parent]:[],files);S.git.merging=null;S.git.staged=[];persist();emit('git:commit',message.trim().split('\n')[0]);emit('git:changed');return oid});
 
 const createBranch=name=>task(async r=>{name=name.trim();if(!await head(r))throw new Error('fai prima un commit.');
 if(S.git.merging)throw new Error('completa o annulla prima il merge.');
@@ -89,9 +98,10 @@ if(part.ok){out+=part.ok.join('');continue}const{a,b}=part.conflict;
 if(a.join('')===b.join('')){out+=a.join('');continue}
 conflict=true;if(out&&!out.endsWith('\n'))out+='\n';out+='<<<<<<< attuale\n'+end(a)+'=======\n'+end(b)+'>>>>>>> '+name+'\n'}
 return{text:out,conflict}}
-const merge=name=>task(async r=>{await mustBeClean(r);const current=await branchName(r);if(name===current)throw new Error('scegli un branch diverso da quello attuale.');
+const merge=name=>task(async r=>{await mustBeClean(r);if(name===await branchName(r))throw new Error('scegli un branch diverso da quello attuale.');
 let theirs;try{theirs=await lib.git.resolveRef({...r,ref:'refs/heads/'+name})}catch{throw new Error('il branch “'+name+'” non esiste.')}
-const ours=await head(r),[base]=await lib.git.findMergeBase({...r,oids:[ours,theirs]});
+return mergeInto(r,theirs,name)});
+async function mergeInto(r,theirs,name){const current=await branchName(r),ours=await head(r),[base]=await lib.git.findMergeBase({...r,oids:[ours,theirs]});
 if(theirs===ours||base===theirs)return{result:'aggiornato'};
 const T=await readFiles(r,theirs);
 if(base===ours){await lib.git.writeRef({...r,ref:'refs/heads/'+current,value:theirs,force:true});setFiles(T,'Prima del merge di '+name);emit('git:changed');return{result:'avanti veloce'}}
@@ -103,7 +113,7 @@ if(v!==undefined)out[n]=v}
 await writeTree(r,out);setFiles(out,'Prima del merge di '+name);
 S.git.merging={oid:theirs,name,conflicts};persist();
 if(!conflicts.length){await makeCommit(r,'Merge del branch '+name,[ours,theirs]);S.git.merging=null;persist();emit('git:commit','merge di '+name)}
-emit('git:changed');return{result:conflicts.length?'conflitti':'unito',conflicts}});
+emit('git:changed');return{result:conflicts.length?'conflitti':'unito',conflicts}}
 
 const abortMerge=()=>task(async r=>{setFiles(await readFiles(r,await head(r)),'Prima di annullare il merge');S.git.merging=null;persist();emit('git:changed')});
 // Riporta un file com'era nell'ultimo commit.
@@ -111,4 +121,7 @@ const discard=name=>task(async r=>{const old=await readFiles(r,await head(r)),fi
 if(Object.hasOwn(old,name))files[name]=old[name];else delete files[name];setFiles(files,'Prima di annullare '+name);emit('git:changed')});
 const commitChanges=oid=>task(async r=>{const{commit:c}=await lib.git.readCommit({...r,oid});return changesBetween(await readFiles(r,c.parent[0]),await readFiles(r,oid))},{write:false});
 
-export {init,status,commit,createBranch,checkout,deleteBranch,merge,abortMerge,discard,commitChanges,changesBetween,gitBusy,forget};
+// Per il collegamento con GitHub.
+const internals=()=>({git:lib.git,head,branchName,readFiles,writeTree,mustBeClean,mergeInto});
+
+export {task,internals,init,status,stage,commit,createBranch,checkout,deleteBranch,merge,abortMerge,discard,commitChanges,changesBetween,gitBusy,forget};

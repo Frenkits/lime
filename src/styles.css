@@ -4,7 +4,7 @@
 button,input,select,textarea{font:inherit;color:inherit;background:var(--s);border:1px solid var(--line);border-radius:4px;padding:5px 9px}
 button{cursor:pointer}button:hover{border-color:var(--l2)}:focus-visible{outline:2px solid var(--l)}.p{background:var(--l);color:var(--bg);border-color:var(--l)}
 header,nav,.tabs{display:flex;gap:4px;align-items:center;padding:6px 8px;border-bottom:1px solid var(--line);overflow-x:auto;flex:none}
-header b{font:600 20px 'Chakra Petch',sans-serif;color:var(--l);margin-right:4px}#project{margin-right:auto;max-width:min(260px,50vw)}#views{flex-wrap:wrap}#side .card{display:grid;gap:4px;padding:8px;min-width:0}
+header b{font:600 20px 'Chakra Petch',sans-serif;color:var(--l);margin-right:4px}#project{margin-right:auto;max-width:min(260px,50vw)}#views{flex-wrap:wrap}#side .pick input{width:auto;flex:none}#side .pick>:first-child{flex:none}#side .pick>:nth-child(2){flex:1;text-align:left;min-width:0;overflow:hidden;text-overflow:ellipsis}#side a{color:var(--l);overflow-wrap:anywhere}#side .card{display:grid;gap:4px;padding:8px;min-width:0}
 main{flex:1;display:flex;min-height:0}aside{width:var(--sw);flex:none;background:var(--s);overflow:auto;border-right:1px solid var(--line);resize:horizontal}
 aside>div{padding:8px;display:grid;grid-template-columns:minmax(0,1fr);gap:6px}section{flex:1;display:flex;flex-direction:column;min-width:0}
 .on{color:var(--l);border-color:var(--l2)}.row{display:flex;gap:4px}.row>:first-child{flex:1;text-align:left;min-width:0}
