@@ -9,7 +9,9 @@ fs.writeFileSync('dist/lime.html',h);
 // Monaco e i suoi worker stanno in file separati, salvati anche per l'uso offline.
 const M='node_modules/monaco-editor/esm/vs/';
 buildSync({entryPoints:{main:'src/editor/monaco-entry.js','editor.worker':M+'editor/editor.worker.js','ts.worker':M+'language/typescript/ts.worker.js','json.worker':M+'language/json/json.worker.js','css.worker':M+'language/css/css.worker.js','html.worker':M+'language/html/html.worker.js'},bundle:true,minify:true,format:'iife',outdir:'dist/monaco',loader:{'.ttf':'file'},assetNames:'[name]',logLevel:'error'});
-const extra=fs.readdirSync('dist/monaco').map(f=>'monaco/'+f);
+// Anche Git è un pacchetto a parte, disponibile offline.
+buildSync({entryPoints:{main:'src/git/git-entry.js'},bundle:true,minify:true,format:'iife',outdir:'dist/git',define:{global:'globalThis'},logLevel:'error'});
+const extra=['monaco','git'].flatMap(d=>fs.readdirSync('dist/'+d).map(f=>d+'/'+f));
 fs.writeFileSync('dist/sw.js',fs.readFileSync('public/sw.js','utf8').replace("'icon-512.png'];","'icon-512.png',"+extra.map(f=>"'"+f+"'").join(',')+"];"));
 fs.writeFileSync('dist/index.html',h.replace('</title>','</title>\n<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png">'));
 fs.writeFileSync('dist/version.json',JSON.stringify({version}));

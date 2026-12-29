@@ -6,7 +6,8 @@ import {snapshot} from '../storage/snapshot-manager.js';
 import {check,run} from '../automation/execution-engine.js';
 import {ai} from '../ai/ai-engine.js';
 import {render,side,bottom} from '../core/event-bus.js';
-const HELP='help, ls, cat FILE, touch FILE, mv DA A, rm FILE, grep TESTO, check FILE, run FILE, snap NOME, ai OBIETTIVO, clear';
+import {gitCommand} from '../git/git-view.js';
+const HELP='help, ls, cat FILE, touch FILE, mv DA A, rm FILE, grep TESTO, check FILE, run FILE, snap NOME, ai OBIETTIVO, git (scrivi git per la lista), clear';
 function term(line){const[c,...a]=line.trim().split(/\s+/),x=a.join(' '),has=n=>Object.hasOwn(S.files,n),say=m=>note('Terminale',m);if(!c)return;say('> '+line);
 const need=n=>has(n)||(say('File non trovato: '+(n||'(manca il nome)')),false),drop=n=>{S.open=S.open.filter(y=>y!==n);if(S.active===n)S.active=S.open[0]||''};
 const free=n=>(n&&n!=='__proto__'&&!has(n))||(say('Nome mancante o già usato.'),false);
@@ -19,6 +20,6 @@ else if(c==='grep'){const h=x?Object.entries(S.files).flatMap(([n,t])=>t.split('
 else if(c==='check'){if(need(x)){const e=check(x);say(e===null?'Non verificabile.':e||'Sintassi corretta.')}}
 else if(c==='run'){if(need(x))run(x)}
 else if(c==='snap'){snapshot(x||'Terminale');side();say('Snapshot creato.')}
-else if(c==='ai'&&x)ai(x);else say('Comando sconosciuto. Scrivi help.')}
+else if(c==='git')gitCommand(a);else if(c==='ai'&&x)ai(x);else say('Comando sconosciuto. Scrivi help.')}
 
 export {HELP,term};

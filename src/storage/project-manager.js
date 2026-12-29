@@ -6,7 +6,8 @@ import {emit,render} from '../core/event-bus.js';
 import {isBusy,pending,discard} from '../ai/ai-engine.js';
 import {autoRunning} from '../automation/automation-engine.js';
 import {resetPreview} from '../automation/execution-engine.js';
-const KEYS=['files','open','active','autos','snaps','activity','set','log'];
+import {gitBusy,forget} from '../git/repo.js';
+const KEYS=['files','open','active','autos','snaps','activity','set','log','git'];
 const TEMPLATES={
 'Sito web':{'index.html':'<link rel="stylesheet" href="style.css">\n<h1>Ciao</h1>\n<script src="main.js"><\/script>\n','style.css':'body { font-family: sans-serif; }\n','main.js':"console.log('Pronto');\n"},
 'Script JavaScript':{'main.js':"console.log('Pronto');\n"},
@@ -15,11 +16,11 @@ const pack=()=>Object.fromEntries(KEYS.map(k=>[k,S[k]]));
 const list=()=>[{...S.project},...Object.entries(S.projects).map(([id,p])=>({id,name:p.name}))].sort((a,b)=>a.name.localeCompare(b.name,'it'));
 const uniqueName=(name,skip)=>{const base=name.trim().slice(0,60)||'Progetto',used=new Set(list().filter(p=>p.id!==skip).map(p=>p.name));let n=base,i=2;while(used.has(n))n=base+' '+i++;return n};
 const newData=(files,extra={})=>{const names=Object.keys(files),first=['index.html','main.js'].find(n=>n in files)||names[0]||'';
-return{files:{...files},open:first?[first]:[],active:first,autos:[guardian()],snaps:[],activity:[],set:{...S.set},log:[],...extra}};
+return{files:{...files},open:first?[first]:[],active:first,autos:[guardian()],snaps:[],activity:[],set:{...S.set},log:[],git:null,...extra}};
 // Cambiare progetto mentre AI o automazioni scrivono mescolerebbe i file: prima si aspetta.
-function whenFree(go){if(isBusy()||autoRunning()){emit('notice','Attendi la fine della richiesta AI o dell’automazione prima di cambiare progetto.');return render()}
+function whenFree(go){if(isBusy()||autoRunning()||gitBusy()){emit('notice','Attendi la fine dell’operazione in corso (AI, automazione o Git) prima di cambiare progetto.');return render()}
 if(pending())return confirmBox('La proposta AI non ancora applicata verrà scartata. Continuare?',()=>{discard();go()});go()}
-function load(id){const{name,data}=S.projects[id];delete S.projects[id];S.project={id,name};Object.assign(S,data);
+function load(id){const{name,data}=S.projects[id];delete S.projects[id];S.project={id,name};Object.assign(S,{git:null},data);
 for(const k in out)k==='frame'?out.frame=null:out[k]=[];resetPreview();emit('project:switched');render();emit('project:opened',name)}
 function switchTo(id){if(!Object.hasOwn(S.projects,id))return;whenFree(()=>{S.projects[S.project.id]={name:S.project.name,data:pack()};load(id)})}
 // Aggiunge e apre un progetto. Se la memoria del browser è piena non cambia nulla.
@@ -29,9 +30,9 @@ if(!persist()){delete S.projects[id];emit('notice','Progetto non creato: spazio 
 S.projects[S.project.id]={name:S.project.name,data:pack()};load(id);done?.()})}
 function rename(id,name){name=uniqueName(name,id);if(id===S.project.id)S.project.name=name;else S.projects[id].name=name;render()}
 const duplicate=id=>{const src=id===S.project.id?{name:S.project.name,data:pack()}:S.projects[id];const data=JSON.parse(JSON.stringify(src.data));
-data.snaps=[];data.activity=[];addProject(src.name+' (copia)',data)};
+data.snaps=[];data.activity=[];data.git=null;addProject(src.name+' (copia)',data)};
 function remove(id){const others=list().filter(p=>p.id!==id);if(!others.length)return emit('notice','Non puoi eliminare l’unico progetto.');
-const drop=()=>{delete S.projects[id];render()};
+const drop=()=>{delete S.projects[id];forget(id);render()};
 if(id!==S.project.id)return drop();
 whenFree(()=>{load(others[0].id);drop()})}
 function ask(title,value,label,ok,...more){const i=el('input','');i.value=value;i.ariaLabel='Nome del progetto';i.placeholder='Nome del progetto';
@@ -43,7 +44,7 @@ function manage(){modal(el('p','Progetti'),...list().map(p=>row(
 el('button',p.name+(p.id===S.project.id?' (aperto)':''),()=>{close();switchTo(p.id)},p.id===S.project.id?'on':''),
 el('button','Rinomina',()=>ask('Rinomina progetto',p.name,'Salva nome',n=>{rename(p.id,n);manage()})),
 el('button','Duplica',()=>{close();duplicate(p.id)}),
-el('button','Elimina',()=>confirmBox('Eliminare il progetto “'+p.name+'” con file e snapshot? Non si può annullare: esportalo prima (menu App) se vuoi tenerlo.',()=>remove(p.id))))),
+el('button','Elimina',()=>confirmBox('Eliminare il progetto “'+p.name+'” con file, snapshot e cronologia Git? Non si può annullare: esportalo prima (menu App) se vuoi tenerlo.',()=>remove(p.id))))),
 row(el('button','Chiudi',close),el('button','Nuovo progetto',newProject,'p')))}
 function drawProjects(){const s=$('project');s.replaceChildren(...list().map(p=>new Option(p.name,p.id)),new Option('+ Nuovo progetto…','+new'),new Option('Gestisci progetti…','+manage'));
 s.value=S.project.id;document.title=S.project.name+' · LIME'}

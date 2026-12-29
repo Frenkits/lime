@@ -10,6 +10,7 @@ LIME è un editor di codice che funziona nel browser e si installa come un'app. 
 - [La finestra](#la-finestra)
 - [Progetti](#progetti)
 - [Editor e file](#editor-e-file)
+- [Git](#git)
 - [Eseguire il codice](#eseguire-il-codice)
 - [Terminale](#terminale)
 - [Intelligenza artificiale](#intelligenza-artificiale)
@@ -94,6 +95,22 @@ Puoi tenere più progetti, ognuno con i **suoi** file, schede aperte, automazion
 - Il completamento più ricco è per JavaScript, TypeScript, JSON, CSS e HTML; gli altri linguaggi hanno soprattutto i colori.
 - Su schermi touch, o se Monaco non si carica, resta l'editor semplice.
 - Le modifiche si salvano nel browser mentre scrivi. **Salva** serve anche ad avviare le automazioni "Al salvataggio".
+
+## Git
+
+Git vero (commit, branch, merge) salvato nel browser, **separato per ogni progetto**. Si apre dalla scheda **Git** a sinistra.
+
+- **Inizializza Git**: crea il repository e il primo commit. Ti chiede il nome da scrivere nei commit.
+- **Modifiche**: clicca un file per vedere le differenze, `↶` per tornare all'ultimo commit.
+- **Commit**: scrivi un messaggio e premi Invio o **Commit**. Vengono salvati tutti i file del progetto.
+- **Branch**: clicca **Branch: main** per crearne, cambiarli, unirli o eliminarli.
+- **Conflitti**: se due branch cambiano le stesse righe, nel file compaiono `<<<<<<<`, `=======`, `>>>>>>>`. Tieni il testo giusto, cancella i segni e fai il commit. Oppure **Annulla merge**.
+- **Cronologia**: gli ultimi 30 commit; cliccane uno per vedere cosa ha cambiato.
+- Dal terminale: `git init`, `status`, `log`, `branch [NOME]`, `checkout NOME`, `commit -m "messaggio"`, `merge NOME`.
+
+Per cambiare branch o fare un merge serve non avere modifiche in sospeso. Prima di sostituire i file LIME crea uno snapshot.
+
+**Limiti:** non c'è collegamento con GitHub (niente clone, push o pull). La cronologia sta solo in questo browser: non è inclusa in **Esporta progetto** né nella copia di un progetto duplicato.
 
 ## Eseguire il codice
 
@@ -235,11 +252,12 @@ GitHub Pages condivide la memoria del browser tra tutti i siti di `TUONOME.githu
 src/
   core/            stato, eventi, installazione e aggiornamenti
   editor/          editor, schede, explorer, sintassi
+  git/             repository, merge e pannello Git
   ai/              adapters, core, agents, local, security, usage
   automation/      motore, nodi, esecuzione
   command-center/  dashboard e attività
   terminal/        terminale
-  storage/         snapshot, esporta e importa
+  storage/         progetti, snapshot, esporta e importa
   ui/              componenti, pannelli, palette
 public/            manifest, icone, service worker
 ```
@@ -251,10 +269,10 @@ public/            manifest, icone, service worker
 
 ## Cosa LIME non fa ancora
 
-- Un solo progetto alla volta.
+- Git solo locale: niente GitHub, clone, push o pull.
 - Nessun accesso ai file o al terminale del computer.
 - Niente split, breadcrumbs o estensioni di linguaggio.
-- Niente Git integrato, debugger o plugin.
+- Niente debugger o plugin.
 - Automazioni senza rami o cicli.
 - L'AI non ha una chat a più turni, non riceve immagini e non usa strumenti (tool calling).
 - LIME non avvia né arresta i runtime locali.
