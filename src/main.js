@@ -17,6 +17,7 @@ import {showAi,startAiUi} from './ui/ai-settings.js';
 import {addProvider,testProvider,find} from './ai/core/provider-manager.js';
 import {appMenu} from './ui/app-menu.js';
 import {startPwa} from './core/pwa.js';
+import {startMonaco,action} from './editor/monaco.js';
 import './command-center/activity-manager.js';
 on('render',drawEditor);on('side',drawSide);on('panel',drawPanel);
 $('code').oninput=()=>{S.files[S.active]=$('code').value;paint();persist();emit('editor:changed',S.active)};$('code').onscroll=scroll;
@@ -38,6 +39,8 @@ for(const g of ['Trova e correggi tutti i bug','Spiega il file attivo','Genera i
 $('bcc').onclick=()=>show($('center').hidden);
 render();emit('project:opened');$('bapp').onclick=appMenu;register('App','Impostazioni, esporta e aggiornamenti',appMenu);
 startAiUi();
+for(const[n,id,k]of[['Trova','actions.find','Ctrl+F'],['Sostituisci','editor.action.startFindReplaceAction','Ctrl+H'],['Formatta documento','editor.action.formatDocument','Shift+Alt+F'],['Vai al simbolo','editor.action.quickOutline','Ctrl+Shift+O'],['Vai alla riga','editor.action.gotoLine','Ctrl+G'],['Rinomina simbolo','editor.action.rename','F2']])register('Editor',n,go(action(id)),k);
+startMonaco({save,palette});
 window.claude?.use('sample').then(async s=>{if(!s)return;setSample(s);await testProvider((find('page')||addProvider('page')).id)});
 register('AI','AI Providers',()=>showAi(true,'Provider'));register('AI','Modelli locali',()=>showAi(true,'Modelli locali'));register('AI','Agenti e routing',()=>showAi(true,'Agenti e routing'));register('AI','Consumi',()=>showAi(true,'Consumi'));
 startPwa();

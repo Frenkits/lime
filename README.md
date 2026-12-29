@@ -76,8 +76,11 @@ La barra laterale si allarga trascinandone l'angolo, il pannello in basso trasci
 ## Editor e file
 
 - Più file aperti in schede; **×** chiude la scheda senza eliminare il file.
-- Numeri di riga ed evidenziazione di base della sintassi.
-- **Tab** inserisce due spazi; **Shift+Tab** sposta il cursore fuori dall'editor.
+- Editor **Monaco** (il motore di VS Code): colori della sintassi, completamento automatico, errori in tempo reale (anche in Problemi), multi-cursore (**Alt+clic**), chiusura dei blocchi.
+- **Ctrl+F** trova, **Ctrl+H** sostituisce, **Shift+Alt+F** formatta, **Ctrl+Shift+O** va al simbolo, **F2** rinomina, **F1** elenca i comandi dell'editor.
+- **Stile**: minimappa e a capo automatico.
+- Il completamento più ricco è per JavaScript, TypeScript, JSON, CSS e HTML; gli altri linguaggi hanno soprattutto i colori.
+- Su schermi touch, o se Monaco non si carica, resta l'editor semplice.
 - Le modifiche si salvano nel browser mentre scrivi. **Salva** serve anche ad avviare le automazioni "Al salvataggio".
 
 ## Eseguire il codice
@@ -238,7 +241,7 @@ public/            manifest, icone, service worker
 
 - Un solo progetto alla volta.
 - Nessun accesso ai file o al terminale del computer.
-- Niente IntelliSense, completamento, split o multi-cursor.
+- Niente split, breadcrumbs o estensioni di linguaggio.
 - Niente Git integrato, debugger o plugin.
 - Automazioni senza rami o cicli.
 - L'AI non ha una chat a più turni, non riceve immagini e non usa strumenti (tool calling).

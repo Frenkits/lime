@@ -2,6 +2,7 @@ import {S,ui} from '../core/state.js';
 import {$,el,row,confirmBox} from '../ui/components.js';
 import {openFile} from './tabs.js';
 import {newFile} from './editor.js';
+import {reveal} from './monaco.js';
 import {snapshot} from '../storage/snapshot-manager.js';
 import {STEPS,TRIG} from '../automation/config.js';
 import {editAuto} from '../automation/workflow-builder.js';
@@ -11,9 +12,10 @@ let query='';
 function drawSide(){$('views').replaceChildren(...['Explorer','Cerca','Automazioni','Snapshot','Stile'].map(v=>el('button',v,()=>{ui.view=v;side()},v===ui.view?'on':'')));
 const p=$('side');p.replaceChildren();
 if(ui.view==='Explorer'){Object.keys(S.files).sort().forEach(n=>p.append(row(el('button',n,()=>openFile(n)),el('button','×',()=>confirmBox('Eliminare '+n+'?',()=>{snapshot('Prima di eliminare '+n);delete S.files[n];S.open=S.open.filter(x=>x!==n);if(S.active===n)S.active=S.open[0]||'';render()})))));p.append(el('button','Nuovo file',newFile,'p'))}
-if(ui.view==='Cerca'){const i=el('input',''),r=el('div','');i.placeholder='Cerca nel progetto';i.value=query;const go=()=>{query=i.value;r.replaceChildren();if(query)for(const[n,t]of Object.entries(S.files))t.split('\n').forEach((l,k)=>{if(l.toLowerCase().includes(query.toLowerCase()))r.append(el('button',`${n}:${k+1} ${l.trim()}`,()=>{openFile(n);const at=t.split('\n').slice(0,k).join('\n').length+(k?1:0);$('code').focus();$('code').setSelectionRange(at,at+l.length)}))})};i.oninput=go;go();p.append(i,r)}
+if(ui.view==='Cerca'){const i=el('input',''),r=el('div','');i.placeholder='Cerca nel progetto';i.value=query;const go=()=>{query=i.value;r.replaceChildren();if(query)for(const[n,t]of Object.entries(S.files))t.split('\n').forEach((l,k)=>{if(l.toLowerCase().includes(query.toLowerCase()))r.append(el('button',`${n}:${k+1} ${l.trim()}`,()=>{openFile(n);reveal(k+1,1,l.length)}))})};i.oninput=go;go();p.append(i,r)}
 if(ui.view==='Automazioni'){S.autos.forEach((a,i)=>p.append(el('small',`${a.name}: ${TRIG[a.trigger]}, ${a.ext||'tutti i file'}. ${a.steps.map(s=>STEPS[s]).join(', poi ')}`),row(el('button',a.on?'Attiva':'In pausa',()=>{a.on=!a.on;render()},a.on?'on':''),el('button','Avvia',()=>runAuto(a)),el('button','Modifica',()=>editAuto(i)),el('button','×',()=>confirmBox('Eliminare '+a.name+'?',()=>{S.autos.splice(i,1);render()})))));p.append(el('button','Nuova automazione',()=>editAuto(S.autos.length),'p'))}
 if(ui.view==='Snapshot'){p.append(el('button','Crea snapshot',()=>{snapshot('Manuale');render()},'p'));S.snaps.forEach(s=>p.append(el('button',`Ripristina: ${s.label}, ${s.time}`,()=>confirmBox('Sostituire i file attuali?',()=>{const f=s.files;snapshot('Prima del ripristino');S.files={...f};S.open=S.open.filter(n=>n in f);S.active=S.open[0]||Object.keys(f)[0]||'';render()}))))}
-if(ui.view==='Stile'){const c=el('input',''),n=el('input','');c.type='color';c.value=S.set.accent;n.type='number';n.min=11;n.max=24;n.value=S.set.size;c.onchange=()=>{S.set.accent=c.value;render()};n.onchange=()=>{S.set.size=Math.min(24,Math.max(11,+n.value||14));render()};p.append(el('small','Colore principale'),c,el('small','Dimensione del codice'),n)}}
+if(ui.view==='Stile'){const c=el('input',''),n=el('input','');c.type='color';c.value=S.set.accent;n.type='number';n.min=11;n.max=24;n.value=S.set.size;c.onchange=()=>{S.set.accent=c.value;render()};n.onchange=()=>{S.set.size=Math.min(24,Math.max(11,+n.value||14));render()};const opt=(text,k)=>{const l=el('label',' '+text),b=el('input','');b.type='checkbox';b.checked=!!S.set[k];b.onchange=()=>{S.set[k]=b.checked;render()};l.prepend(b);return l};
+p.append(el('small','Colore principale'),c,el('small','Dimensione del codice'),n,opt('Minimappa','minimap'),opt('A capo automatico','wrap'))}}
 
 export {query,drawSide};
