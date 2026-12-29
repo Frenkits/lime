@@ -1,33 +1,244 @@
 # LIME
 
-## Pubblicare l'app (una volta sola)
-1. Su github.com crea un repository chiamato `lime`, pubblico (con un account gratuito GitHub Pages lo richiede).
-2. Carica tutto il contenuto di questa cartella, compresa `.github` (è nascosta: controlla che ci sia).
-3. Nel repository: Settings, Pages, Source: **GitHub Actions**.
-4. Actions, "Pubblica LIME", Run workflow. L'indirizzo è `https://TUONOME.github.io/lime/`.
+*Your Code. Your Intelligence. Your Rules.*
 
-## Installare
-Apri l'indirizzo con Chrome o Edge e scegli "Installa" nella barra degli indirizzi. Su Mac con Safari: File, Aggiungi al Dock.
+LIME è un editor di codice che funziona nel browser e si installa come un'app. Ha un editor multi-file, un'AI a scelta tua (anche locale), automazioni, un terminale di progetto e una dashboard.
 
-## Aggiornare
-Ogni modifica caricata sul ramo main viene pubblicata da sola. L'app mostra "Aggiorna"; anche riaprendola prende la versione nuova. I tuoi file restano.
+## Indice
+- [Avvio e installazione](#avvio-e-installazione)
+- [Primi passi](#primi-passi)
+- [La finestra](#la-finestra)
+- [Editor e file](#editor-e-file)
+- [Eseguire il codice](#eseguire-il-codice)
+- [Terminale](#terminale)
+- [Intelligenza artificiale](#intelligenza-artificiale)
+- [Automazioni](#automazioni)
+- [Command Center](#command-center)
+- [Comandi e scorciatoie](#comandi-e-scorciatoie)
+- [Snapshot, backup e dati](#snapshot-backup-e-dati)
+- [Pubblicazione e aggiornamenti](#pubblicazione-e-aggiornamenti)
+- [Sviluppo](#sviluppo)
+- [Cosa LIME non fa ancora](#cosa-lime-non-fa-ancora)
 
-## AI
-Pulsante "AI": aggiungi uno o più provider e premi "Salva e prova". Poi scegli il modello nel selettore in alto.
-- Cloud: Anthropic, OpenAI, Gemini, DeepSeek, Mistral, xAI, OpenRouter, o un servizio compatibile OpenAI. Serve la tua chiave.
-  Alcuni potrebbero rifiutare richieste dal browser (CORS): la prova di connessione lo dice; in quel caso usa OpenRouter o un tuo proxy.
-- Locali: Ollama, LM Studio, llama.cpp. Senza chiavi e senza costi per richiesta.
-  Ollama: imposta OLLAMA_ORIGINS=https://TUONOME.github.io e riavvialo
-  (Mac: `launchctl setenv OLLAMA_ORIGINS "..."`; Windows: variabili d'ambiente utente; Linux: `systemctl edit ollama.service`).
-  LM Studio: attiva CORS nelle impostazioni del server. Chrome può chiedere il permesso di accedere alla rete locale; Safari può bloccarlo.
-- Chiavi: solo in sessione, oppure cifrate con passphrase. Non è il portachiavi del sistema.
-- Per aggiungere un provider: una riga in src/ai/core/provider-manager.js (più un adapter se usa un protocollo nuovo).
+## Avvio e installazione
 
-Non ancora presenti: tool/function calling usato dagli agenti (le capacità sono solo mostrate), immagini in ingresso,
-scelta automatica per velocità o costo, chat a più turni, avvio/arresto dei runtime, portachiavi di sistema, plugin AI.
+**Dal web** (dopo la pubblicazione): apri `https://TUONOME.github.io/lime/` con Chrome o Edge e scegli **Installa** nella barra degli indirizzi. Poi LIME si avvia dal menu Start come un normale programma. Su Mac con Safari: **File → Aggiungi al Dock**.
+
+**In locale** (serve [Node.js](https://nodejs.org)):
+
+```bat
+npm ci
+npm run build
+npx http-server dist -p 5500
+```
+
+Poi apri `http://localhost:5500` e lascia aperta la finestra del prompt.
+
+L'app si apre anche offline, dopo il primo avvio. L'AI cloud richiede internet.
+
+## Primi passi
+
+1. Apri `main.js`, cambia qualcosa e premi **Esegui**. Il risultato compare in **Console**.
+2. Premi **Ctrl+S**. Parte l'automazione già pronta, *Guardiano del salvataggio*.
+3. Premi **AI** in alto, collega un provider e scegli il modello.
+4. Premi **Ctrl+K** e scrivi cosa vuoi, per esempio "aggiungi una funzione per la media".
+5. Controlla le differenze in **Attività AI**, poi **Applica modifiche** o **Scarta**.
+
+## La finestra
+
+**Barra in alto**
+
+| Elemento | Cosa fa |
+|---|---|
+| Command Center | Apre o chiude la dashboard |
+| Selettore modello | Sceglie il modello AI, con provider, tipo di connessione e stato |
+| Auto | Compare quando il routing automatico è attivo |
+| AI | Provider, modelli locali, agenti, consumi |
+| App | Esporta, importa, aggiornamenti, installazione |
+| Aggiorna | Compare quando c'è una versione nuova |
+| Salva / Esegui | Salva o esegue il file attivo |
+| Comandi | Apre la Command Palette |
+
+**Barra laterale**
+
+| Scheda | Cosa fa |
+|---|---|
+| Explorer | Apre, crea (**Nuovo file**) ed elimina (**×**) i file |
+| Cerca | Cerca testo in tutti i file; un clic porta alla riga |
+| Automazioni | Crea, avvia, modifica, sospende ed elimina le automazioni |
+| Snapshot | Crea e ripristina copie del progetto |
+| Stile | Cambia colore principale e dimensione del codice |
+
+**Pannello in basso**: Console, Terminale, Problemi, Anteprima, Attività AI.
+
+La barra laterale si allarga trascinandone l'angolo, il pannello in basso trascinando la linea sopra di esso.
+
+## Editor e file
+
+- Più file aperti in schede; **×** chiude la scheda senza eliminare il file.
+- Numeri di riga ed evidenziazione di base della sintassi.
+- **Tab** inserisce due spazi; **Shift+Tab** sposta il cursore fuori dall'editor.
+- Le modifiche si salvano nel browser mentre scrivi. **Salva** serve anche ad avviare le automazioni "Al salvataggio".
+
+## Eseguire il codice
+
+- **File `.js`**: l'output di `console.log` compare in Console, gli errori in Problemi.
+- **File `.html`**: si vede in Anteprima. Gli script e i CSS del progetto richiamati dalla pagina vengono inclusi.
+- Il codice gira in un riquadro isolato, senza accesso ai tuoi file o alle chiavi AI.
+
+## Terminale
+
+Lavora sui file del progetto LIME, **non** sul tuo computer.
+
+| Comando | Cosa fa |
+|---|---|
+| `help` | Elenca i comandi |
+| `ls` | Elenca i file |
+| `cat FILE` | Mostra il contenuto |
+| `touch FILE` | Crea un file vuoto |
+| `mv DA A` | Rinomina |
+| `rm FILE` | Elimina, dopo conferma |
+| `grep TESTO` | Cerca nei file (distingue maiuscole e minuscole) |
+| `check FILE` | Controlla la sintassi di `.js` e `.json` |
+| `run FILE` | Esegue `.js` o `.html` |
+| `snap NOME` | Crea uno snapshot |
+| `ai OBIETTIVO` | Invia una richiesta all'AI |
+| `clear` | Pulisce il terminale |
+
+Il controllo sintassi non è disponibile per i file che usano `import` o `export`.
+
+## Intelligenza artificiale
+
+### Collegare un provider
+**AI → Provider → Aggiungi un provider**, compila i campi e premi **Salva e prova**. Ogni scheda ha **Prova connessione**, **Gestisci** (nome, indirizzo, chiave, modello, rimozione) e **Usa** (predefinito).
+
+- **Cloud**: Anthropic, OpenAI, Google Gemini, DeepSeek, Mistral, xAI, OpenRouter o un servizio compatibile OpenAI. Serve la tua chiave API, di solito a pagamento e separata dagli abbonamenti.
+- Alcuni servizi potrebbero rifiutare le richieste dal browser (CORS). Lo dice la prova di connessione; in quel caso usa OpenRouter o un tuo proxy.
+
+### Modelli locali
+Non richiedono chiavi e non hanno costi per richiesta.
+
+1. Installa [Ollama](https://ollama.com), LM Studio o llama.cpp e avvialo.
+2. In LIME: **AI → Modelli locali → Rileva runtime**.
+3. Con Ollama puoi scaricare modelli dalla libreria o scrivendone il nome, seguire l'avanzamento, provarli ed eliminarli.
+
+Per l'app pubblicata, Ollama deve autorizzare il suo indirizzo: imposta `OLLAMA_ORIGINS=https://TUONOME.github.io` e riavvialo.
+
+- **Windows**: chiudi Ollama, apri "Modifica le variabili d'ambiente per l'account", aggiungi la variabile, riavvia Ollama.
+- **Mac**: `launchctl setenv OLLAMA_ORIGINS "https://TUONOME.github.io"`
+- **Linux**: `systemctl edit ollama.service`, aggiungi `Environment="OLLAMA_ORIGINS=https://TUONOME.github.io"`, poi riavvia il servizio.
+
+In LM Studio attiva CORS nelle impostazioni del server. Chrome può chiedere il permesso di accedere alla rete locale; Safari può bloccarlo.
+
+### Fare una richiesta
+Scrivila nella Command Palette, oppure usa `ai ...` nel terminale. L'AI propone e **tu approvi**: in Attività AI vedi le differenze, poi **Applica modifiche** o **Scarta**. Prima di applicare viene creato uno snapshot. **Annulla richiesta** interrompe quella in corso.
+
+### Agenti, routing e squadra
+In **AI → Agenti e routing**:
+
+- **Agenti**: codice, analisi, debug, revisione, assistente locale, più quelli che crei. Per ognuno scegli modello, istruzioni, attività, contesto (progetto o file attivo), permesso di modifica e tempo massimo.
+- **Routing automatico** (facoltativo): assegna un modello a ogni attività. L'attività è riconosciuta dalle parole della richiesta.
+- **Preferisci un modello locale** quando non c'è una regola.
+- **Riserva**: modello usato se quello scelto dà errore. LIME lo segnala. Se la riserva è un servizio cloud, il codice viene inviato lì.
+- **Squadra**: spunta gli agenti nell'ordine voluto e scrivi l'obiettivo. Ognuno vede i risultati dei precedenti; alla fine approvi un solo diff.
+
+Un agente con un modello assegnato usa sempre quello. Con il routing spento, gli altri usano il modello scelto in alto.
+
+### Consumi e limiti
+In **AI → Consumi** trovi richieste, errori, token, consumo per provider e modello e cronologia. Puoi impostare un limite mensile di richieste, un budget e una soglia di avviso. I costi compaiono se il provider li comunica o se inserisci tu i prezzi; altrimenti risultano non disponibili. Imposta un limite anche sul sito del provider.
+
+### Chiavi API
+Per impostazione predefinita restano solo nella sessione. Puoi salvarle cifrate con una passphrase (**Salva cifrate**, poi **Sblocca**) o cancellarle (**Dimentica tutte**). Non è il portachiavi del sistema: mentre sono sbloccate, il codice della pagina può leggerle. Non inserirle su computer condivisi.
+
+## Automazioni
+
+**Automazioni → Nuova automazione**: scegli nome, trigger, condizione (estensione del file) e aggiungi i nodi. Riordinali trascinandoli o con **↑**.
+
+| Trigger | Quando parte |
+|---|---|
+| Al salvataggio | Quando salvi |
+| All'esecuzione | Dopo Esegui |
+| Manuale | Con **Avvia** |
+| Ogni 5 minuti | Solo mentre l'app è aperta |
+
+Nodi disponibili: controlla errori, esegui il file, se fallisce proponi una correzione AI, revisione AI, crea snapshot. Il flusso è lineare.
+
+I nodi AI consumano richieste: tienine conto con il trigger a tempo.
+
+## Command Center
+
+Dashboard con sette riquadri: progetto attivo, attività AI, automazioni, sistema, attività recente, azioni rapide e statistiche. Puoi spostarli (trascinando o con **↑**), allargarli, nasconderli e tornare al layout iniziale con **Ripristina layout**.
+
+## Comandi e scorciatoie
+
+| Scorciatoia | Azione |
+|---|---|
+| Ctrl+K o Ctrl+Shift+P | Command Palette |
+| Ctrl+S | Salva |
+
+Su Mac usa **Cmd** al posto di Ctrl.
+
+Nella palette scrivi per filtrare, scorri con le frecce e premi Invio. Contiene comandi per file, viste, temi, azioni e AI; i più recenti compaiono per primi. Se quello che scrivi non è un comando, diventa una richiesta per l'AI.
+
+## Snapshot, backup e dati
+
+- **Snapshot**: copie dei file, create a mano o prima di operazioni rischiose. Restano le ultime 15.
+- **Esporta progetto** (menu App): salva file e automazioni in un `.json`. Le chiavi non sono incluse.
+- **Importa**: sostituisce i file, dopo aver creato uno snapshot. Le automazioni importate arrivano in pausa.
+- **I dati stanno nel browser.** Cancellando i dati del sito li perdi: esporta spesso.
+- L'app online e quella locale hanno dati separati.
+
+## Pubblicazione e aggiornamenti
+
+Prima volta: crea un repository **pubblico** `lime`, imposta **Settings → Pages → Source: GitHub Actions**, poi:
+
+```bat
+git init
+git add .
+git commit -m "Prima versione di LIME"
+git branch -M main
+git remote add origin https://github.com/TUONOME/lime.git
+git push -u origin main
+```
+
+Aggiornamenti:
+
+```bat
+git add .
+git commit -m "Aggiornamento"
+git push
+```
+
+GitHub pubblica da solo (scheda **Actions**). L'app mostra **Aggiorna**, oppure prende la versione nuova alla riapertura. I tuoi file restano.
+
+GitHub Pages condivide la memoria del browser tra tutti i siti di `TUONOME.github.io`: pubblica lì solo pagine di cui ti fidi.
 
 ## Sviluppo
-`npm ci && npm run build` crea dist/. `npm test` richiede Python e Playwright.
 
-## Limiti
-Un solo progetto; dati nel browser (usa Esporta per il backup); terminale non di sistema; flussi lineari; l'AI richiede internet.
+```
+src/
+  core/            stato, eventi, installazione e aggiornamenti
+  editor/          editor, schede, explorer, sintassi
+  ai/              adapters, core, agents, local, security, usage
+  automation/      motore, nodi, esecuzione
+  command-center/  dashboard e attività
+  terminal/        terminale
+  storage/         snapshot, esporta e importa
+  ui/              componenti, pannelli, palette
+public/            manifest, icone, service worker
+```
+
+- `npm run build` crea `dist/`.
+- `npm test` richiede Python e Playwright.
+- Nuovo comando: `register(categoria, nome, funzione)` in `src/ui/palette.js`.
+- Nuovo provider: una riga in `src/ai/core/provider-manager.js`, più un adapter se usa un protocollo nuovo.
+
+## Cosa LIME non fa ancora
+
+- Un solo progetto alla volta.
+- Nessun accesso ai file o al terminale del computer.
+- Niente IntelliSense, completamento, split o multi-cursor.
+- Niente Git integrato, debugger o plugin.
+- Automazioni senza rami o cicli.
+- L'AI non ha una chat a più turni, non riceve immagini e non usa strumenti (tool calling).
+- LIME non avvia né arresta i runtime locali.
