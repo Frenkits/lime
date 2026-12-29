@@ -37,6 +37,13 @@ js.setCompilerOptions({allowJs:true,checkJs:true,allowNonTsExtensions:true,noImp
 // Ignora avvisi fuorvianti per script che condividono lo stesso spazio globale.
 js.setDiagnosticsOptions({diagnosticCodesToIgnore:[2339,2451,2300,7044,80001,80004,80005]});
 js.setEagerModelSync(true);
+// Suggerimenti per chi scrive plugin in LIME.
+js.addExtraLib(`declare const lime:{command(nome:string,azione:()=>unknown):void;
+files:{list():Promise<string[]>;read(nome:string):Promise<string>;write(nome:string,testo:string):Promise<boolean>};
+editor:{active():Promise<{name:string,text:string}|null>};
+ui:{log(messaggio:string):Promise<boolean>;notify(messaggio:string):Promise<boolean>;ask(domanda:string):Promise<string|null>};
+ai:{ask(richiesta:string):Promise<string>};
+storage:{get(chiave:string):Promise<any>;set(chiave:string,valore:any):Promise<boolean>}};`,'file:///lime-plugin.d.ts');
 theme();editor=monaco.editor.create($('mon'),{model:null,automaticLayout:true,fontFamily:"'JetBrains Mono',monospace",scrollBeyondLastLine:false,fixedOverflowWidgets:true,ariaLabel:'Editor'});
 const K=monaco.KeyMod.CtrlCmd;
 editor.addCommand(K|monaco.KeyCode.KeyS,save);editor.addCommand(K|monaco.KeyCode.KeyK,palette);editor.addCommand(K|monaco.KeyMod.Shift|monaco.KeyCode.KeyP,palette);

@@ -11,6 +11,7 @@ LIME è un editor di codice che funziona nel browser e si installa come un'app. 
 - [Progetti](#progetti)
 - [Editor e file](#editor-e-file)
 - [Git](#git)
+- [Plugin](#plugin)
 - [Eseguire il codice](#eseguire-il-codice)
 - [Terminale](#terminale)
 - [Intelligenza artificiale](#intelligenza-artificiale)
@@ -111,6 +112,34 @@ Git vero (commit, branch, merge) salvato nel browser, **separato per ogni proget
 Per cambiare branch o fare un merge serve non avere modifiche in sospeso. Prima di sostituire i file LIME crea uno snapshot.
 
 **Limiti:** non c'è collegamento con GitHub (niente clone, push o pull). La cronologia sta solo in questo browser: non è inclusa in **Esporta progetto** né nella copia di un progetto duplicato.
+
+## Plugin
+
+I plugin aggiungono comandi a LIME. Si gestiscono dalla scheda **Plugin**; i comandi compaiono anche nella Command Palette.
+
+- **Esempi**: Conta righe, Ordina righe, Spiega con AI.
+- **Nuovo plugin**: crea un file di partenza nel progetto. Modificalo e premi **Installa il file attivo**.
+- **Importa un file .js**: prima di installare vedi i permessi richiesti e il codice.
+
+### Scrivere un plugin
+
+```js
+/* lime-plugin {"name":"Saluto","permissions":["files:read"],"commands":["Saluta"]} */
+lime.command('Saluta', async () => {
+  const file = await lime.files.list();
+  await lime.ui.log('Ciao! Ci sono ' + file.length + ' file.');
+});
+```
+
+| Funzione | Permesso |
+|---|---|
+| `lime.files.list()`, `read(nome)`, `lime.editor.active()` | `files:read` |
+| `lime.files.write(nome, testo)` | `files:write` |
+| `lime.ai.ask(testo)` (massimo 5 per comando) | `ai` |
+| `lime.ui.log`, `notify`, `ask` | nessuno |
+| `lime.storage.get(chiave)`, `set(chiave, valore)` (50 KB) | nessuno |
+
+**Sicurezza:** il plugin gira in un ambiente separato, senza accesso alla pagina, ai dati salvati, alle chiavi API o a internet. I permessi vengono controllati da LIME. Se scrive dei file, prima viene creato uno snapshot. Se si blocca, viene fermato dopo 20 secondi. Installa comunque solo codice di cui ti fidi: con i permessi concessi può leggere o cambiare i tuoi file.
 
 ## Eseguire il codice
 
@@ -253,6 +282,7 @@ src/
   core/            stato, eventi, installazione e aggiornamenti
   editor/          editor, schede, explorer, sintassi
   git/             repository, merge e pannello Git
+  plugins/         sandbox, SDK, permessi e pannello
   ai/              adapters, core, agents, local, security, usage
   automation/      motore, nodi, esecuzione
   command-center/  dashboard e attività
@@ -272,7 +302,7 @@ public/            manifest, icone, service worker
 - Git solo locale: niente GitHub, clone, push o pull.
 - Nessun accesso ai file o al terminale del computer.
 - Niente split, breadcrumbs o estensioni di linguaggio.
-- Niente debugger o plugin.
+- Niente debugger né negozio di plugin.
 - Automazioni senza rami o cicli.
 - L'AI non ha una chat a più turni, non riceve immagini e non usa strumenti (tool calling).
 - LIME non avvia né arresta i runtime locali.

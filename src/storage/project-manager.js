@@ -7,6 +7,7 @@ import {isBusy,pending,discard} from '../ai/ai-engine.js';
 import {autoRunning} from '../automation/automation-engine.js';
 import {resetPreview} from '../automation/execution-engine.js';
 import {gitBusy,forget} from '../git/repo.js';
+import {pluginBusy} from '../plugins/host.js';
 const KEYS=['files','open','active','autos','snaps','activity','set','log','git'];
 const TEMPLATES={
 'Sito web':{'index.html':'<link rel="stylesheet" href="style.css">\n<h1>Ciao</h1>\n<script src="main.js"><\/script>\n','style.css':'body { font-family: sans-serif; }\n','main.js':"console.log('Pronto');\n"},
@@ -18,7 +19,7 @@ const uniqueName=(name,skip)=>{const base=name.trim().slice(0,60)||'Progetto',us
 const newData=(files,extra={})=>{const names=Object.keys(files),first=['index.html','main.js'].find(n=>n in files)||names[0]||'';
 return{files:{...files},open:first?[first]:[],active:first,autos:[guardian()],snaps:[],activity:[],set:{...S.set},log:[],git:null,...extra}};
 // Cambiare progetto mentre AI o automazioni scrivono mescolerebbe i file: prima si aspetta.
-function whenFree(go){if(isBusy()||autoRunning()||gitBusy()){emit('notice','Attendi la fine dell’operazione in corso (AI, automazione o Git) prima di cambiare progetto.');return render()}
+function whenFree(go){if(isBusy()||autoRunning()||gitBusy()||pluginBusy()){emit('notice','Attendi la fine dell’operazione in corso (AI, automazione, Git o plugin) prima di cambiare progetto.');return render()}
 if(pending())return confirmBox('La proposta AI non ancora applicata verrà scartata. Continuare?',()=>{discard();go()});go()}
 function load(id){const{name,data}=S.projects[id];delete S.projects[id];S.project={id,name};Object.assign(S,{git:null},data);
 for(const k in out)k==='frame'?out.frame=null:out[k]=[];resetPreview();emit('project:switched');render();emit('project:opened',name)}

@@ -9,10 +9,11 @@ import {editAuto} from '../automation/workflow-builder.js';
 import {runAuto} from '../automation/automation-engine.js';
 import {render,side} from '../core/event-bus.js';
 import {drawGit,refresh} from '../git/git-view.js';
+import {drawPlugins} from '../plugins/plugin-view.js';
 let query='';
-function drawSide(){$('views').replaceChildren(...['Explorer','Cerca','Git','Automazioni','Snapshot','Stile'].map(v=>el('button',v,()=>{ui.view=v;side();if(v==='Git')refresh()},v===ui.view?'on':'')));
+function drawSide(){$('views').replaceChildren(...['Explorer','Cerca','Git','Automazioni','Snapshot','Plugin','Stile'].map(v=>el('button',v,()=>{ui.view=v;side();if(v==='Git')refresh()},v===ui.view?'on':'')));
 const p=$('side');p.replaceChildren();
-if(ui.view==='Git')drawGit(p);
+if(ui.view==='Git')drawGit(p);if(ui.view==='Plugin')drawPlugins(p);
 if(ui.view==='Explorer'){Object.keys(S.files).sort().forEach(n=>p.append(row(el('button',n,()=>openFile(n)),el('button','×',()=>confirmBox('Eliminare '+n+'?',()=>{snapshot('Prima di eliminare '+n);delete S.files[n];S.open=S.open.filter(x=>x!==n);if(S.active===n)S.active=S.open[0]||'';render()})))));p.append(el('button','Nuovo file',newFile,'p'))}
 if(ui.view==='Cerca'){const i=el('input',''),r=el('div','');i.placeholder='Cerca nel progetto';i.value=query;const go=()=>{query=i.value;r.replaceChildren();if(query)for(const[n,t]of Object.entries(S.files))t.split('\n').forEach((l,k)=>{if(l.toLowerCase().includes(query.toLowerCase()))r.append(el('button',`${n}:${k+1} ${l.trim()}`,()=>{openFile(n);reveal(k+1,1,l.length)}))})};i.oninput=go;go();p.append(i,r)}
 if(ui.view==='Automazioni'){S.autos.forEach((a,i)=>p.append(el('small',`${a.name}: ${TRIG[a.trigger]}, ${a.ext||'tutti i file'}. ${a.steps.map(s=>STEPS[s]).join(', poi ')}`),row(el('button',a.on?'Attiva':'In pausa',()=>{a.on=!a.on;render()},a.on?'on':''),el('button','Avvia',()=>runAuto(a)),el('button','Modifica',()=>editAuto(i)),el('button','×',()=>confirmBox('Eliminare '+a.name+'?',()=>{S.autos.splice(i,1);render()})))));p.append(el('button','Nuova automazione',()=>editAuto(S.autos.length),'p'))}
