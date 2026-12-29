@@ -7,10 +7,12 @@ import {ai} from '../ai/ai-engine.js';
 import {A} from '../ai/agents/agents.js';
 import {setKey,getKey,lockSave,unlock,hasVault,forget,redact} from '../ai/security/credentials.js';
 import {month,totals,cost} from '../ai/usage/usage.js';
-import {pull,remove} from '../ai/adapters/ollama.js';
+import {pull,remove,diagnose} from '../ai/adapters/ollama.js';
 import {CATALOG} from '../ai/local/catalog.js';
 import {hasSample} from '../ai/adapters/claude-page.js';
-let tab='Provider',msg='';const downloads={};
+let tab='Provider',msg='';const downloads={},reports={};
+async function runDiagnosis(p){reports[p.id]='Misuro… può richiedere qualche minuto.';emit('ai:config');
+try{reports[p.id]=await diagnose(config(p),AbortSignal.timeout(600000))}catch(e){reports[p.id]='Problema: '+e.message}emit('ai:config')}
 const gb=b=>(b/1e9).toFixed(1)+' GB';
 const input=(value,label,type='text')=>{const i=el('input','');i.type=type;i.value=value??'';i.placeholder=label;i.ariaLabel=label;i.autocomplete='off';return i};
 const select=(opts,value,fn,label)=>{const s=el('select','');s.ariaLabel=label;for(const[v,t]of opts)s.add(new Option(t,v));s.value=value;s.onchange=()=>fn(s.value);return s};
@@ -42,7 +44,7 @@ try{await pull(config(p),name,(s,pc)=>{d.text=s+(pc!=null?' '+pc+'%':'');d.pc=pc
 catch(e){d.text=d.abort.signal.aborted?'Annullato':'Errore: '+e.message;d.abort=null}emit('ai:config')}
 function local(c){c.append(card(el('h3','Runtime locali'),el('small','LIME non può avviare o arrestare programmi dal browser: apri tu Ollama, LM Studio o llama.cpp. '+(location.protocol==='https:'?'Per Ollama aggiungi '+location.origin+' alla variabile OLLAMA_ORIGINS e riavvialo; in LM Studio attiva CORS. Il browser può chiederti di consentire l’accesso alla rete locale.':'')),
 el('button','Rileva runtime',async()=>{for(const t of['ollama','lmstudio','llamacpp']){const had=list().find(p=>p.type===t),p=had||addProvider(t);await testProvider(p.id);if(!had&&p.status!=='ok')removeProvider(p.id)}msg=list().some(p=>isLocal(p)&&p.status==='ok')?'':'Nessun runtime raggiungibile.';emit('ai:config')},'p'),el('small',msg)));
-for(const p of list().filter(isLocal)){c.append(card(el('h3',p.name),el('small',state(p)),...p.models.map(m=>row(el('button',m.id+(m.size?' · '+gb(m.size):''),()=>{p.model=m.id;S.ai.active=p.id;save()},S.ai.active===p.id&&p.model===m.id?'on':''),
+for(const p of list().filter(isLocal)){c.append(card(el('h3',p.name),el('small',state(p)),...(p.type==='ollama'&&p.model?[el('button','Diagnosi di '+p.model,()=>runDiagnosis(p),'p'),...(reports[p.id]?[el('pre',reports[p.id])]:[])]:[]),...p.models.map(m=>row(el('button',m.id+(m.size?' · '+gb(m.size):''),()=>{p.model=m.id;S.ai.active=p.id;save()},S.ai.active===p.id&&p.model===m.id?'on':''),
 el('button','Prova',()=>{p.model=m.id;S.ai.active=p.id;save();$('center').hidden=true;$('aiview').hidden=true;$('work').hidden=false;ai('Rispondi solo per confermare che funzioni',{task:'simple'})}),
 ...(p.type==='ollama'?[el('button','Elimina',()=>confirmBox('Eliminare '+m.id+' dal computer?',async()=>{try{await remove(config(p),m.id)}catch(e){msg=e.message}testProvider(p.id)}))]:[]))),
 el('small',p.models.some(m=>m.size)?'Spazio occupato: '+gb(p.models.reduce((s,m)=>s+(m.size||0),0)):'')))}
@@ -59,7 +61,7 @@ row(el('span','Riserva in caso di errore'),select(options('Nessuna'),r.fallback,
 for(const a of S.ai.agents){const t=el('textarea','');t.value=a.instructions;t.ariaLabel='Istruzioni';t.onchange=()=>{a.instructions=t.value;save()};
 c.append(card(el('h3',a.name),select(options('Modello: secondo le impostazioni'),a.model,v=>{a.model=v;save()},'Modello di '+a.name),...(a.model&&!parse(a.model)?[el('small','Il modello assegnato non è disponibile.')]:[]),t,
 select(Object.entries(TASKS),a.task,v=>{a.task=v;save()},'Attività'),select([['project','Legge tutto il progetto'],['file','Legge solo il file attivo']],a.context,v=>{a.context=v;save()},'Contesto'),
-check('Può proporre modifiche ai file',a.write,v=>{a.write=v;save()}),row(el('span','Tempo massimo (secondi)'),(()=>{const i=input(a.timeout,'Secondi','number');i.onchange=()=>{a.timeout=Math.max(10,+i.value||300);save()};return i})()),
+check('Può proporre modifiche ai file',a.write,v=>{a.write=v;save()}),row(el('span','Attesa massima senza risposta (secondi)'),(()=>{const i=input(a.timeout,'Secondi','number');i.onchange=()=>{a.timeout=Math.max(10,+i.value||300);save()};return i})()),
 el('button','Rimuovi',()=>confirmBox('Rimuovere '+a.name+'?',()=>{S.ai.agents=S.ai.agents.filter(x=>x!==a);save()}))))}
 const goal=input('','Obiettivo per la squadra'),chosen=[];
 c.append(card(el('h3','Collaborazione'),el('small','Gli agenti lavorano nell’ordine in cui li spunti; ognuno vede i risultati precedenti. Alla fine approvi un solo diff.'),...S.ai.agents.map(a=>check(a.name,false,v=>v?chosen.push(a.id):chosen.splice(chosen.indexOf(a.id),1))),goal,

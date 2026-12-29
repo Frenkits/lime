@@ -121,6 +121,7 @@ Non richiedono chiavi e non hanno costi per richiesta.
 1. Installa [Ollama](https://ollama.com), LM Studio o llama.cpp e avvialo.
 2. In LIME: **AI → Modelli locali → Rileva runtime**.
 3. Con Ollama puoi scaricare modelli dalla libreria o scrivendone il nome, seguire l'avanzamento, provarli ed eliminarli.
+4. **Diagnosi** misura velocità, caricamento e uso della scheda video sul tuo PC. Il tempo massimo di attesa vale sul silenzio del modello (almeno 10 minuti per quelli locali), non sulla durata totale. Con Qwen 3.5 usa Ollama 0.31.2 o successivo.
 
 Per l'app pubblicata, Ollama deve autorizzare il suo indirizzo: imposta `OLLAMA_ORIGINS=https://TUONOME.github.io` e riavvialo.
 
