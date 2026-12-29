@@ -214,18 +214,27 @@ Per impostazione predefinita restano solo nella sessione. Puoi salvarle cifrate 
 
 ## Automazioni
 
-**Automazioni → Nuova automazione**: scegli nome, trigger, condizione (estensione del file) e aggiungi i nodi. Riordinali trascinandoli o con **↑**.
+Dalla scheda **Automazioni**. Ogni automazione ha un nome, quando parte (al salvataggio, all'esecuzione, manuale, ogni 5 minuti), un filtro sull'estensione e una lista di passi a blocchi.
 
-| Trigger | Quando parte |
+**Nuova automazione** propone dei modelli: Guardiano del salvataggio, Controlla tutti i file JavaScript, Commit se non ci sono errori, Snapshot e revisione AI, oppure Vuota.
+
+| Blocco | Cosa fa |
 |---|---|
-| Al salvataggio | Quando salvi |
-| All'esecuzione | Dopo Esegui |
-| Manuale | Con **Avvia** |
-| Ogni 5 minuti | Solo mentre l'app è aperta |
+| Controlla errori, Esegui il file, Crea snapshot | passi semplici |
+| Correzione AI, Revisione AI, Richiesta all'AI | chiedono al modello; le modifiche restano da approvare |
+| Se / altrimenti | errori sì o no, contenuto o nome del file, valore di una variabile |
+| Per ogni file | ripete i passi su tutti i file con quell'estensione |
+| Ripeti | fino a 20 volte, anche fermandosi quando non ci sono errori |
+| Variabile | assegna o aumenta un valore |
+| Scrivi nel registro | scrive un messaggio |
+| Commit Git | se il progetto ha Git attivo |
+| Usa un'altra automazione | flussi riutilizzabili |
+| Comando di un plugin | usa un plugin installato |
+| Ferma qui | termina |
 
-Nodi disponibili: controlla errori, esegui il file, se fallisce proponi una correzione AI, revisione AI, crea snapshot. Il flusso è lineare.
+Nei testi puoi usare `{{file}}`, `{{errori}}`, `{{progetto}}`, `{{data}}` e le tue variabili.
 
-I nodi AI consumano richieste: tienine conto con il trigger a tempo.
+**Avvia** e **Ferma** la comandano a mano. **Registro esecuzioni** mostra le ultime 20 di ogni progetto. Per evitare cicli infiniti ci sono dei limiti: 500 passi e 5 richieste AI per esecuzione, 5 richiami annidati. Le automazioni importate arrivano in pausa.
 
 ## Command Center
 
@@ -303,6 +312,6 @@ public/            manifest, icone, service worker
 - Nessun accesso ai file o al terminale del computer.
 - Niente split, breadcrumbs o estensioni di linguaggio.
 - Niente debugger né negozio di plugin.
-- Automazioni senza rami o cicli.
+- Le automazioni girano solo mentre LIME è aperto.
 - L'AI non ha una chat a più turni, non riceve immagini e non usa strumenti (tool calling).
 - LIME non avvia né arresta i runtime locali.
