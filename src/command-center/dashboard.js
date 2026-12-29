@@ -7,7 +7,7 @@ import {on,bottom} from '../core/event-bus.js';
 const count=e=>S.activity.filter(a=>a.e===e).length;
 const last=(f,n=5)=>S.activity.filter(a=>f(a.e)).slice(0,n).map(a=>new Date(a.t).toLocaleTimeString('it')+' '+a.text);
 const W={
-project:['Progetto attivo',()=>[Object.keys(S.files).length+' file, aperti: '+(S.open.join(', ')||'nessuno'),...last(e=>e.startsWith('file'),3)]],
+project:['Progetto attivo',()=>[S.project.name+(Object.keys(S.projects).length?' (uno di '+(Object.keys(S.projects).length+1)+')':''),Object.keys(S.files).length+' file, aperti: '+(S.open.join(', ')||'nessuno'),...last(e=>e.startsWith('file'),3)]],
 ai:['Attività AI',()=>[pending()?'1 proposta in attesa di approvazione':'Nessuna proposta in attesa',...last(e=>e.startsWith('ai'))]],
 auto:['Automazioni',()=>[...S.autos.map(a=>a.name+': '+(a.on?'attiva':'in pausa')),...last(e=>e.startsWith('automation'))]],
 system:['Sistema',()=>['File attivo: '+(S.active||'nessuno'),'Problemi in questa sessione: '+out.Problemi.length,'Snapshot: '+S.snaps.length]],

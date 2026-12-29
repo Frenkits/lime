@@ -1,5 +1,8 @@
 import subprocess,time,json
 from playwright.sync_api import sync_playwright
+# Si parte e si finisce con dist allineata ai sorgenti.
+build=lambda:subprocess.run(['node','build.mjs'],check=True,capture_output=True)
+build();original=open('src/styles.css').read()
 srv=subprocess.Popen(['python3','-m','http.server','8765','-d','dist'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);time.sleep(1)
 ok=lambda n,v:print(n,bool(v))
 try:
@@ -20,8 +23,9 @@ try:
     c.set_offline(True);g.reload();ok('offline',g.locator('#code').count() and g.locator('#side >> text=main.js').count())
     c.set_offline(False);g.reload()
     old=open('dist/version.json').read();ok('nessun falso avviso',g.locator('#bupd').is_hidden())
-    s=open('src/styles.css').read();open('src/styles.css','w').write(s+'/*x*/\n');subprocess.run(['node','build.mjs'],check=True,capture_output=True)
+    s=original;open('src/styles.css','w').write(s+'/*x*/\n');build()
     g.evaluate("dispatchEvent(new Event('focus'))");g.wait_for_selector('#bupd',state='visible');g.click('#bupd');g.wait_for_timeout(800)
-    ok('aggiornamento applicato',g.locator('#bupd').is_hidden() and '/*x*/' in g.content());open('src/styles.css','w').write(s)
+    ok('aggiornamento applicato',g.locator('#bupd').is_hidden() and '/*x*/' in g.content())
     print('errori',E);b.close()
-finally: srv.kill()
+finally:
+    open('src/styles.css','w').write(original);build();srv.kill()

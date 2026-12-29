@@ -1,11 +1,12 @@
 import {S,persist} from '../core/state.js';
 import {el,row,modal,close} from './components.js';
 import {openFile} from '../editor/tabs.js';
+import {list as projects,switchTo} from '../storage/project-manager.js';
 import {run} from '../automation/execution-engine.js';
 import {ai} from '../ai/ai-engine.js';
 const commands=[],register=(cat,name,run,key='')=>commands.push({cat,name,run,key});
 function palette(){const i=el('input',''),l=el('div','');i.placeholder='Cerca un comando o scrivi una richiesta per l’AI';let hits=[],at=0;
-const all=[...commands,...Object.keys(S.files).map(n=>({cat:'File',name:'Apri '+n,run:()=>openFile(n),key:''}))];
+const all=[...commands,...Object.keys(S.files).map(n=>({cat:'File',name:'Apri '+n,run:()=>openFile(n),key:''})),...projects().filter(p=>p.id!==S.project.id).map(p=>({cat:'Progetto',name:'Passa a '+p.name,run:()=>switchTo(p.id),key:''}))];
 const pick=c=>{close();if(!c.free){S.recent=[c.name,...S.recent.filter(n=>n!==c.name)].slice(0,5);persist()}c.run()};
 const list=()=>{l.replaceChildren(...hits.map((c,k)=>row(el('button',c.cat+': '+c.name+(c.key?'  ('+c.key+')':''),()=>pick(c),k===at?'on':''))));l.children[at]?.scrollIntoView({block:'nearest'})};
 const find=()=>{const q=i.value.toLowerCase(),r=c=>(S.recent.indexOf(c.name)+1)||9;hits=all.filter(c=>(c.cat+' '+c.name).toLowerCase().includes(q)).sort((a,b)=>r(a)-r(b));if(!hits.length)hits=[{cat:'LIME AI',name:i.value,run:()=>ai(i.value),free:1}];at=0;list()};

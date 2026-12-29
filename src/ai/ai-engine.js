@@ -11,7 +11,7 @@ import {agentFor} from './agents/agents.js';
 let proposal=null,busy=false,abort=null,live='',current='',started=0,thinking=false;
 const status=()=>live?live.slice(-1500):(thinking?'Il modello sta ragionando… ':'In attesa del modello… ')+Math.round((Date.now()-started)/1000)+' s';
 const paintLive=()=>{const o=document.getElementById('live');if(o)o.textContent=status()};
-const pending=()=>proposal,cancel=()=>abort?.abort();
+const pending=()=>proposal,cancel=()=>abort?.abort(),isBusy=()=>busy,discard=()=>{proposal=null;bottom()};
 const say=m=>note('Attività AI',m);
 // Un passaggio di un agente. "files" è la copia di lavoro condivisa tra agenti.
 async function step(goal,agent,task,files,notes){
@@ -41,4 +41,4 @@ on('panel:extra',o=>{if(ui.tab!=='Attività AI')return;
 if(busy){const p=el('pre',status());p.id='live';o.append(p,el('button','Annulla richiesta',cancel))}
 if(!proposal)return;o.append(el('pre',proposal.note));for(const f of proposal.files){o.append(el('b',f.name));diff(S.files[f.name]||'',f.content).forEach(([s,l])=>o.append(el('pre',s+' '+l,null,s==='+'?'add':s==='-'?'del':'')))}
 o.append(row(el('button','Applica modifiche',()=>{const go=()=>{snapshot('Prima delle modifiche AI');proposal.files.forEach(f=>S.files[f.name]=f.content);const n=proposal.files[0]?.name;proposal=null;say('Applicate. Per annullare, apri Snapshot.');n?openFile(n):render()};proposal.files.some(f=>S.files[f.name]!==proposal.base[f.name])?confirmBox('I file sono cambiati dopo la richiesta. Sovrascrivere?',go):go()},'p'),el('button','Scarta',()=>{proposal=null;bottom()})))});
-export {ai,pending,cancel};
+export {ai,pending,cancel,isBusy,discard};

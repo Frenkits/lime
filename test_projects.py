@@ -1,0 +1,53 @@
+import subprocess,time,json
+from playwright.sync_api import sync_playwright
+srv=subprocess.Popen(['python3','-m','http.server','8769','-d','dist'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);time.sleep(1)
+def ok(n,v):
+    print(n,bool(v));assert v,n
+try:
+  with sync_playwright() as p:
+    b=p.chromium.launch();c=b.new_context(viewport={'width':1280,'height':800},accept_downloads=True);g=c.new_page();E=[]
+    g.on('pageerror',lambda e:E.append(str(e)))
+    c.route('https://fonts.*/**',lambda r:r.abort())
+    S=lambda:g.evaluate("JSON.parse(localStorage.lime)")
+    ready=lambda:g.wait_for_selector('#ed.mon .monaco-editor')
+    text=lambda t:g.wait_for_selector(f'#mon .view-lines:has-text("{t}")')
+    pick=lambda label:g.select_option('#project',label=label)
+    def new(name,tpl='Sito web'):
+        pick('+ Nuovo progetto…');g.fill('dialog input',name);g.select_option('dialog select',tpl);g.click('dialog >> text=Crea progetto')
+    # dati di una versione precedente, senza progetti
+    g.goto('http://localhost:8769/version.json')
+    g.evaluate("""localStorage.lime=JSON.stringify({files:{'main.js':'const vecchio=1;'},open:['main.js'],active:'main.js',autos:[],snaps:[{label:'x',time:'t',files:{'main.js':'0'}}],log:[],set:{accent:'#B7FF35',size:14}})""")
+    g.goto('http://localhost:8769/');ready();text('vecchio')
+    s=S();ok('dati precedenti conservati',s['project']['name']=='Il mio progetto' and 'vecchio' in s['files']['main.js'] and len(s['snaps'])==1)
+    new('Sito');text('Ciao');s=S();ok('nuovo progetto',s['project']['name']=='Sito' and set(s['files'])=={'index.html','main.js','style.css'} and s['snaps']==[])
+    g.click('#tabs >> text=index.html');g.click('#side >> text=main.js');text('Pronto')
+    g.click('#mon .view-lines');g.keyboard.press('Control+End');g.keyboard.type('// solo sito')
+    g.click('#views >> text=Stile');g.click('text=Minimappa');g.wait_for_selector('#mon .minimap canvas')
+    pick('Il mio progetto');text('vecchio');s=S()
+    ok('file separati',s['files']=={'main.js':'const vecchio=1;'} and 'solo sito' in s['projects'][list(s['projects'])[0]]['data']['files']['main.js'])
+    ok('stile separato',not s['set'].get('minimap'))
+    g.click('#mon .view-lines');g.keyboard.press('Control+z');g.wait_for_timeout(300);ok('annulla non porta testo da un altro progetto',S()['files']['main.js']=='const vecchio=1;')
+    pick('Sito');text('solo sito');ok('ritorno con modifiche',S()['set']['minimap'])
+    g.reload();ready();text('solo sito');ok('progetto ricordato dopo ricarica',g.locator('#project option:checked').inner_text()=='Sito')
+    g.click('#brun');g.wait_for_timeout(1100);pick('Il mio progetto');g.wait_for_timeout(200);ok('console e anteprima azzerate',g.locator('iframe').count()==0 and g.locator('#out >> text=Pronto').count()==0)
+    g.keyboard.press('Control+k');g.keyboard.type('passa a sito');g.keyboard.press('Enter');text('solo sito');ok('cambio dalla palette',1)
+    pick('Gestisci progetti…');g.locator('dialog .row',has_text='Sito').locator('text=Duplica').click();text('solo sito');ok('duplica',S()['project']['name']=='Sito (copia)')
+    pick('Gestisci progetti…');g.locator('dialog .row',has_text='(aperto)').locator('text=Rinomina').click();g.fill('dialog input','Sito');g.press('dialog input','Enter')
+    ok('nomi mai doppi',S()['project']['name']=='Sito 2');g.click('dialog >> text=Chiudi')
+    pick('Gestisci progetti…');g.locator('dialog .row',has_text='Sito 2').locator('text=Elimina').click();g.click('text=Conferma');g.wait_for_timeout(300)
+    s=S();ok('elimina quello aperto',s['project']['name']!='Sito 2' and len(s['projects'])==1)
+    pick('Sito');g.click('#bapp')
+    with g.expect_download() as d:g.click('text=Esporta progetto')
+    path=d.value.path();j=json.load(open(path));ok('export con nome',j['name']=='Sito' and d.value.suggested_filename=='Sito.json')
+    g.click('text=Chiudi');g.click('#bapp');g.set_input_files('input[type=file]',path);g.wait_for_timeout(500)
+    s=S();ok('import come nuovo progetto',s['project']['name']=='Sito 2' and len(s['projects'])==2 and not any(a['on'] for a in s['autos']) and s['set']['minimap'])
+    new('Vuoto','Vuoto');s=S();ok('progetto vuoto',s['files']=={} and s['active']=='')
+    g2=c.new_page();g2.goto('http://localhost:8769/');g2.wait_for_selector('#project')
+    g2.select_option('#project',label='Sito');g.wait_for_selector('dialog >> text=altra finestra');ok('avviso seconda finestra',1)
+    g.evaluate("window.dispatchEvent(new Event('focus'))");ok('la finestra vecchia non sovrascrive',S()['project']['name']=='Sito')
+    g2.close();g.click('dialog button:has-text("Ricarica")');ready();text('solo sito');ok('ricarica',1)
+    g.set_viewport_size({'width':390,'height':800});g.wait_for_timeout(600);ok('mobile',g.evaluate('document.body.scrollWidth<=390') or print(g.evaluate("[document.body.scrollWidth,[...document.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().right>391).slice(0,8).map(e=>e.tagName+'#'+e.id+'.'+e.className+' '+e.getBoundingClientRect().right)]")))
+    g.set_viewport_size({'width':1280,'height':800});g.screenshot(path='/tmp/projects.png')
+    E=[x for x in E if x!='Canceled'];ok('nessun errore',not E or print(E))
+    b.close()
+finally: srv.kill()

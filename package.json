@@ -1,1 +1,1 @@
-{"name":"lime","type":"module","scripts":{"build":"node build.mjs","test":"python3 test.py && python3 test_app.py && python3 test_ai.py && python3 test_ollama.py \u0026\u0026 python3 test_monaco.py"},"devDependencies":{"esbuild":"^0.24.0","monaco-editor":"0.52.2"}}
+{"name":"lime","type":"module","scripts":{"build":"node build.mjs","test":"python3 test.py && python3 test_app.py && python3 test_ai.py && python3 test_ollama.py \u0026\u0026 python3 test_monaco.py && python3 test_projects.py"},"devDependencies":{"esbuild":"^0.24.0","monaco-editor":"0.52.2"}}

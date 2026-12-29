@@ -13,4 +13,6 @@ const hear=e=>{if(e.source!==fr.contentWindow||!e.data?.lime)return;const m=Stri
 removeEventListener('message',heard);heard=hear;addEventListener('message',hear);fr.srcdoc=hook+code;ui.tab=n.endsWith('.html')?'Anteprima':'Console';out.frame=fr;bottom();
 setTimeout(()=>{if(errs.length)note('Console','Esecuzione con '+errs.length+' errori: vedi Problemi.');done(errs)},900)})}
 
-export {heard,check,run};
+const resetPreview=()=>{removeEventListener('message',heard);$('prev')?.replaceChildren()};
+
+export {heard,check,run,resetPreview};

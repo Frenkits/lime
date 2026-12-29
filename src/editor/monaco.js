@@ -43,6 +43,8 @@ editor.addCommand(K|monaco.KeyCode.KeyS,save);editor.addCommand(K|monaco.KeyCode
 monaco.editor.onDidChangeMarkers(()=>{if(ui.tab==='Problemi')bottom()});
 $('mon').hidden=false;$('ed').classList.add('mon');syncEditor();document.fonts?.ready.then(()=>monaco.editor.remeasureFonts())}
 catch{editor=null;emit('notice','Monaco non si è caricato: uso l’editor semplice.')}}
+// Un altro progetto può avere file con gli stessi nomi: si riparte da modelli puliti (niente Annulla tra progetti).
+on('project:switched',()=>{if(!editor)return;editor.setModel(null);for(const m of models.values())m.dispose();models.clear();views.clear();shown=''});
 // Errori in tempo reale nel pannello Problemi.
 on('panel:extra',o=>{if(ui.tab!=='Problemi'||!editor)return;
 for(const x of monaco.editor.getModelMarkers({}).filter(x=>x.severity>=monaco.MarkerSeverity.Warning)){const n=x.resource.path.slice(1);if(!Object.hasOwn(S.files,n))continue;

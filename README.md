@@ -8,6 +8,7 @@ LIME è un editor di codice che funziona nel browser e si installa come un'app. 
 - [Avvio e installazione](#avvio-e-installazione)
 - [Primi passi](#primi-passi)
 - [La finestra](#la-finestra)
+- [Progetti](#progetti)
 - [Editor e file](#editor-e-file)
 - [Eseguire il codice](#eseguire-il-codice)
 - [Terminale](#terminale)
@@ -72,6 +73,17 @@ L'app si apre anche offline, dopo il primo avvio. L'AI cloud richiede internet.
 **Pannello in basso**: Console, Terminale, Problemi, Anteprima, Attività AI.
 
 La barra laterale si allarga trascinandone l'angolo, il pannello in basso trascinando la linea sopra di esso.
+
+## Progetti
+
+Puoi tenere più progetti, ognuno con i **suoi** file, schede aperte, automazioni, snapshot, attività e stile (colore, dimensione, minimappa). Si cambia dal menu accanto al logo, o dalla Command Palette scrivendo `passa a`.
+
+- **+ Nuovo progetto…**: parte da un sito web, da uno script JavaScript o vuoto.
+- **Gestisci progetti…**: apri, rinomina, duplica (senza snapshot), elimina. L'eliminazione non si può annullare.
+- I file che avevi prima sono nel progetto **Il mio progetto**.
+- Modelli AI, chiavi, consumi e disposizione del Command Center sono comuni a tutti i progetti.
+- Finché una richiesta AI o un'automazione è in corso non si cambia progetto.
+- Usa LIME in **una finestra alla volta**: se ne usi due, quella rimasta indietro smette di salvare e chiede di ricaricare.
 
 ## Editor e file
 
@@ -186,9 +198,9 @@ Nella palette scrivi per filtrare, scorri con le frecce e premi Invio. Contiene 
 
 ## Snapshot, backup e dati
 
-- **Snapshot**: copie dei file, create a mano o prima di operazioni rischiose. Restano le ultime 15.
-- **Esporta progetto** (menu App): salva file e automazioni in un `.json`. Le chiavi non sono incluse.
-- **Importa**: sostituisce i file, dopo aver creato uno snapshot. Le automazioni importate arrivano in pausa.
+- **Snapshot**: copie dei file, create a mano o prima di operazioni rischiose. Restano le ultime 15 per progetto.
+- **Esporta progetto** (menu App): salva nome, file, automazioni e stile del progetto aperto in un `.json`. Le chiavi non sono incluse.
+- **Importa**: crea un **nuovo** progetto, senza toccare quelli esistenti. Le automazioni importate arrivano in pausa.
 - **I dati stanno nel browser.** Cancellando i dati del sito li perdi: esporta spesso.
 - L'app online e quella locale hanno dati separati.
 
