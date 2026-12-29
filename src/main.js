@@ -41,7 +41,7 @@ register('Vista','Mostra o nascondi sidebar',()=>{const a=document.querySelector
 register('Tema','Lime',theme('#B7FF35'));register('Tema','Verde secondario',theme('#80D923'));
 for(const g of ['Trova e correggi tutti i bug','Spiega il file attivo','Genera i test','Crea README.md'])register('LIME AI',g,go(()=>ai(g)));
 $('bcc').onclick=()=>show($('center').hidden);
-register('Progetto','Nuovo progetto',newProject);register('Progetto','Gestisci progetti',manage);register('Git','Apri pannello Git',go(openGit));register('Git','Push su GitHub',go(gitQuick('push')));register('Git','Pull da GitHub',go(gitQuick('pull')));register('Plugin','Gestisci plugin',go(()=>{ui.view='Plugin';document.querySelector('aside').hidden=false;side()}));
+register('Progetto','Nuovo progetto',newProject);register('Progetto','Gestisci progetti',manage);register('Git','Apri pannello Git',go(openGit));register('Git','Push su GitHub',go(gitQuick('push')));register('Git','Pull da GitHub',go(gitQuick('pull')));register('Vista','Apri Architecture Map',go(()=>{ui.view='Architecture Map';document.querySelector('aside').hidden=false;side()}));register('Plugin','Gestisci plugin',go(()=>{ui.view='Plugin';document.querySelector('aside').hidden=false;side()}));
 // Solo per i test: tempo massimo ridotto.
 if(new URLSearchParams(location.search).has('fastplugin'))setLimit(2000);
 startProjects();render();emit('project:opened',S.project.name);$('bapp').onclick=appMenu;register('App','Impostazioni, esporta e aggiornamenti',appMenu);

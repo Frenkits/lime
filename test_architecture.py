@@ -1,0 +1,140 @@
+# Architecture Map: analizzatore vero nel browser, interfaccia, aggiornamento, errori, esportazione e AI.
+import subprocess,time,json,re
+from playwright.sync_api import sync_playwright
+srv=subprocess.Popen(['python3','-m','http.server','8774','-d','dist'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);time.sleep(1)
+def ok(n,v):
+    print(n,bool(v));assert v,n
+H={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'}
+asked=[]
+def ollama(r):
+    q=r.request;u=q.url
+    if q.method=='OPTIONS':return r.fulfill(status=204,headers=H)
+    if u.endswith('/api/tags'):return r.fulfill(json={'models':[{'name':'qwen3:4b','size':1}]},headers=H)
+    if u.endswith('/api/show'):return r.fulfill(json={'capabilities':['completion'],'model_info':{'qwen3.context_length':40000}},headers=H)
+    asked.append(q.post_data_json)
+    ans=json.dumps({'note':'VERIFICATO: main importa util. IPOTESI: nessuna.','files':[{'name':'ARCHITECTURE.md','content':'# Architettura'},{'name':'main.js','content':'rotto'}]})
+    r.fulfill(body=json.dumps({'message':{'content':ans}})+'\n'+json.dumps({'done':True})+'\n',headers=H)
+FILES={
+ 'index.html':'<link rel="stylesheet" href="css/stile.css">\n<script type="module" src="main.js"></script>\n',
+ 'css/stile.css':'body{color:red}\n',
+ 'main.js':"import {somma} from './lib/util.js';\nimport React from 'react';\n\nfunction avvia() {\n  return somma(1, 2);\n}\navvia();\n",
+ 'lib/util.js':"export function somma(a, b) {\n  return a + b;\n}\nexport class Conto {\n  totale() { return somma(1, 1); }\n}\n",
+ 'lib/vecchio.js':'export const x = 1;\n',
+ 'package.json':'{"dependencies":{"react":"^18.2.0"}}',
+ 'note.py':'print(1)\n','node_modules/a/b.js':'1'}
+try:
+  with sync_playwright() as p:
+    b=p.chromium.launch();c=b.new_context(viewport={'width':1360,'height':820},accept_downloads=True);g=c.new_page();E=[]
+    # L'avviso di Monaco con 500 file aperti come modelli non riguarda la mappa.
+    g.on('pageerror',lambda e:'potential listener LEAK' in str(e) or E.append(str(e)))
+    c.route('http://localhost:11434/**',ollama);c.route('https://fonts.*/**',lambda r:r.abort())
+    g.goto('http://localhost:8774/');g.wait_for_selector('#ed.mon .monaco-editor')
+    S=lambda:json.loads(g.evaluate('localStorage.lime'))
+    def load(files):
+        g.evaluate("""f=>{const d=JSON.parse(localStorage.lime);Object.assign(d,{files:f,open:Object.keys(f).slice(0,1),active:Object.keys(f)[0]||'',autos:[],snaps:[]});localStorage.lime=JSON.stringify(d)}""",files)
+        g.reload();g.wait_for_selector('#views')
+    nav=lambda:g.click('#views >> text=Architecture Map')
+    stat=lambda name:g.locator('.stat',has=g.locator(f'small:text-is("{name}")')).locator('b').inner_text()
+    wait_stat=lambda name,v:g.wait_for_function("([n,v])=>[...document.querySelectorAll('.stat')].some(s=>s.querySelector('small').textContent===n&&s.querySelector('b').textContent===v)",arg=[name,str(v)],timeout=15000)
+    find=lambda q:(g.fill('.arch-side input[type=search]',q),g.wait_for_timeout(200))
+    def select(q,text=None):
+        find(q);g.locator('.arch-results button',has_text=text or q).first.click();g.wait_for_selector(f'.arch-details h3:text-is("{text or q}")')
+    detail=lambda:g.inner_text('.arch-details')
+    nodes=lambda:g.inner_text('.arch-results')
+    def mode(m):g.click(f'.arch-modes >> text="{m}"');g.wait_for_timeout(700)
+    def export(kind):
+        with g.expect_download() as d:g.select_option('[aria-label="Esporta"]',kind)
+        return open(d.value.path(),'rb').read()
+
+    load(FILES);nav()
+    ok('schermata iniziale',g.inner_text('.arch-cover h2')=='Architecture Map' and 'Visualizza e comprendi' in g.inner_text('.arch-cover') and g.locator('#work>section').is_hidden())
+    before=S()['files']
+    g.click('.arch-cover button:text("Analyze Project")');wait_stat('File',7)
+    ok('statistiche reali',[stat(n) for n in ['Cartelle','Funzioni','Classi','Dipendenze','Cicli']]==['2','3','1','1','0'])
+    ok('esclusioni','1 esclusi' in g.inner_text('.arch-status'))
+    ok('mappa disegnata',g.evaluate("(()=>{const c=document.querySelector('.arch-stage canvas');const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;for(let i=3;i<d.length;i+=4)if(d[i])n++;return n})()")>500)
+    select('main.js');t=detail()
+    ok('dettagli file',all(x in t for x in ['JavaScript','Righe','avvia:4','lib/util.js:1','react','index.html','Punto di ingresso']))
+    select('somma');t=detail();ok('dettagli funzione',all(x in t for x in ['lib/util.js','a, b','avvia · main.js','totale · lib/util.js']))
+    g.click('.arch-details >> text=Apri nell’Editor');g.wait_for_timeout(600)
+    ok('apre il file giusto',S()['active']=='lib/util.js' and g.locator('#work>section').is_visible() and g.locator('#arch').is_hidden())
+    g.keyboard.type('zzz');g.wait_for_timeout(200);ok('posizionato sulla riga',S()['files']['lib/util.js'].startswith('zzz\n'));g.keyboard.press('Control+z')
+    nav();select('react');ok('dettagli dipendenza','^18.2.0' in detail() and 'main.js' in detail())
+    select('vecchio.js');ok('file inutilizzato segnalato come ipotesi','Potenzialmente inutilizzato' in detail())
+    g.click('.arch-details button:text-is("×")');ok('pannello chiuso',g.locator('.arch-details').is_hidden())
+    find('nonesiste');ok('nessun risultato','Nessun risultato' in nodes());find('')
+
+    for m in ['Overview','File Map','Function Map','Dependency Map','Component Map','Entry Points']:
+        mode(m);ok('modalità '+m,g.locator('.arch-cover').is_hidden() and g.locator('.arch-modes .on').inner_text()==m)
+    # Filtri: l'esportazione JSON è di tutto, quella SVG della vista filtrata.
+    mode('File Map');ok('svg con dipendenza','>react<' in export('svg').decode())
+    g.click('.arch-side summary:text("Tipo di nodo")');g.click('.arch-side label:has-text("Dipendenze esterne")');g.wait_for_timeout(500)
+    ok('filtro per tipo','>react<' not in export('svg').decode());g.click('.arch-side label:has-text("Dipendenze esterne")')
+    g.select_option('.arch-side [aria-label="Cartella"]','lib');g.wait_for_timeout(500);s=export('svg').decode();ok('filtro per cartella','>util.js<' in s and '>main.js<' not in s)
+    g.select_option('.arch-side [aria-label="Cartella"]','')
+    g.click('.arch-side summary:text("Linguaggio")');g.click('.arch-side label:has-text("CSS")');g.wait_for_timeout(500);ok('filtro per linguaggio','>stile.css<' not in export('svg').decode());g.click('.arch-side label:has-text("CSS")')
+    g.select_option('.arch-side [aria-label="Dipendenze"]','external');g.wait_for_timeout(500);s=export('svg').decode();ok('solo esterne','>react<' in s and '>util.js<' not in s)
+    g.select_option('.arch-side [aria-label="Dipendenze"]','all')
+
+    j=json.loads(export('json'));ok('json',j['format']=='lime-architecture' and j['stats']['files']==7 and j['project'] and any(e['type']=='call' for e in j['edges']) and any(n['id']=='ext:react' for n in j['nodes']))
+    md=export('md').decode();ok('markdown','# Architettura di' in md and '`lib/util.js`' in md and 'Limiti dell’analisi' in md)
+    png=export('png');ok('png',png[:8]==b'\x89PNG\r\n\x1a\n' and len(png)>3000)
+    ok('il progetto non cambia',S()['files']==before)
+
+    # Interazione: zoom, trascinamento, mini-mappa, adatta, reset.
+    shot=lambda:g.evaluate("document.querySelector('.arch-stage canvas').toDataURL()")
+    g.wait_for_timeout(500);a=shot();g.click('[aria-label="Ingrandisci"]');g.wait_for_timeout(200);z=shot();ok('zoom',z!=a)
+    box=g.locator('.arch-stage canvas').first.bounding_box();g.mouse.move(box['x']+30,box['y']+box['height']-30);g.mouse.down();g.mouse.move(box['x']+160,box['y']+box['height']-90,steps=5);g.mouse.up();g.wait_for_timeout(200);ok('panoramica',shot()!=z)
+    g.click('text="Adatta"');g.wait_for_timeout(200);ok('adatta',shot()==a)
+    g.mouse.move(box['x']+200,box['y']+200);g.mouse.wheel(0,-400);g.wait_for_timeout(200);w=shot();g.click('.arch-mini',position={'x':10,'y':10});g.wait_for_timeout(200);ok('mini-mappa',shot()!=w)
+    g.click('text="Reset"');g.wait_for_timeout(900);ok('reset',g.locator('.arch-cover').is_hidden())
+
+    # Aggiornamento automatico: modifica, nuovo file, rinomina, eliminazione, ciclo.
+    g.click('#views >> text=Explorer');g.click('#side button:text-is("main.js")');g.click('#ed .view-lines');g.keyboard.press('Control+End');g.keyboard.type('\nfunction nuova() {}')
+    nav();wait_stat('Funzioni',4);ok('modifica aggiornata','1 file riletti' in g.inner_text('.arch-status'))
+    g.click('#views >> text=Explorer');g.click('#side button:text="Nuovo file"') if False else g.click('#side button:has-text("Nuovo file")');g.fill('dialog input','extra.js');g.click('dialog button:has-text("Crea file")')
+    nav();wait_stat('File',8);ok('file creato',1)
+    def term(cmd):
+        g.click('#views >> text=Explorer');g.click('#btabs >> text=Terminale');g.fill('#cli',cmd);g.press('#cli','Enter');g.wait_for_timeout(200)
+    term('mv extra.js rinominato.js');nav();g.wait_for_timeout(1200);find('rinominato');ok('file rinominato','rinominato.js' in nodes());find('extra.js');ok('vecchio nome sparito','Nessun risultato' in nodes());find('')
+    term('rm rinominato.js')
+    if g.locator('dialog[open]').count():g.click('dialog button:has-text("Conferma")')
+    nav();wait_stat('File',7);ok('file eliminato',1)
+    g.click('#views >> text=Explorer');g.click('#side button:text-is("lib/util.js")');g.click('#ed .view-lines');g.keyboard.press('Control+Home');g.keyboard.type("import '../main.js';\n")
+    nav();wait_stat('Cicli',1);ok('ciclo rilevato',1)
+    g.locator('.stat.bad').click();g.wait_for_timeout(900);s=export('svg').decode();ok('solo il ciclo','>main.js<' in s and '>util.js<' in s and '>react<' not in s);g.locator('.stat.bad').click()
+    g.click('#arch-refresh');g.wait_for_function("document.querySelector('.arch-status').textContent.includes('7 file riletti')");ok('aggiorna analisi',1)
+
+    # AI: riceve i dati della mappa, non il codice; le modifiche restano da approvare.
+    g.click('#bai');g.click('#aiview >> button:text-is("Modelli locali")');g.click('text=Rileva runtime');g.wait_for_timeout(1500);g.click('#aiview >> text=Apri editor');g.select_option('#model','ollama|qwen3:4b')
+    nav();snapshot=S()['files'];g.select_option('[aria-label="Azioni AI"]','Generate Architecture Documentation');g.wait_for_selector('#out >> text=Applica modifiche')
+    prompt=json.dumps(asked[-1],ensure_ascii=False)
+    ok('ai riceve i dati',all(x in prompt for x in ['dipendenzeCircolariVerificate','lib/util.js','VERIFICATO']) and 'return a + b' not in prompt)
+    ok('niente modifiche senza approvazione',S()['files']==snapshot)
+    g.click('text=Applica modifiche');ok('documento creato, codice intatto',S()['files']['ARCHITECTURE.md']=='# Architettura' and S()['files']['main.js']==snapshot['main.js'])
+
+    # Cache dopo il riavvio, offline compreso.
+    g.reload();g.wait_for_selector('#views');nav();wait_stat('File',8);g.wait_for_timeout(500)
+    ok('cache riusata',re.search(r'[01] file riletti, [78] dalla cache',g.inner_text('.arch-status')))
+    g.wait_for_timeout(500);c.set_offline(True);g.reload();g.wait_for_selector('#views');nav();wait_stat('File',8);ok('funziona offline',1);c.set_offline(False)
+
+    # Errori e casi limite.
+    load({'rotto.js':'function (','solo.js':'const a = 1'});nav();wait_stat('File',2);select('rotto.js');ok('errore di parsing mostrato','Errore riga 1' in detail() and '1 con errori' in g.inner_text('.arch-status'))
+    mode('Dependency Map');ok('nessuna relazione',g.locator('.arch-cover').is_visible() and 'Nessuna relazione' in g.inner_text('.arch-cover'))
+    load({'a.py':'x=1'});nav();g.wait_for_selector('.arch-cover >> text=Nessun file supportato');ok('nessun file supportato',1)
+    load({});nav();g.wait_for_selector('.arch-cover >> text=Progetto vuoto');ok('progetto vuoto',1)
+    # Progetto nuovo: parte dalla schermata iniziale, senza dati del precedente.
+    g.select_option('#project','+new');g.fill('dialog input','Altro');g.click('dialog button:has-text("Crea progetto")');nav();g.wait_for_timeout(1500)
+    t=g.inner_text('#arch');ok('progetto separato','rotto.js' not in t)
+    # Molti file: avanzamento, interruzione, e la pagina resta usabile.
+    big={f'm/f{i}.js':''.join(f'export function f{k}(x){{ return x+{k} }}\n' for k in range(150)) for i in range(500)}
+    g.select_option('#project','+new');g.fill('dialog input','Grande');g.click('dialog button:has-text("Crea progetto")')
+    d=S();d['files']=big;d['open']=[];d['active']='';d['snaps']=[];d['set'].pop('archDone',None);g.evaluate('d=>localStorage.lime=JSON.stringify(d)',d);g.reload();g.wait_for_selector('#views');nav()
+    g.click('.arch-cover button:text("Analyze Project")');g.wait_for_selector('.arch-cover progress');g.click('.arch-cover button:text("Interrompi")');g.wait_for_selector('.arch-cover >> text=Analisi interrotta');ok('analisi interrotta',1)
+    g.click('.arch-cover button:text("Analyze Project")');wait_stat('File',500);g.wait_for_timeout(1500);ok('progetto grande',stat('Funzioni')=='75000')
+    mode('Function Map');g.wait_for_selector('.arch-note >> text=Mostrati 1500',timeout=60000);ok('vista limitata',1)
+    # Schermo stretto.
+    g.set_viewport_size({'width':390,'height':780});mode('Overview');ok('layout stretto',g.evaluate('document.documentElement.scrollWidth')<=390 and g.locator('.arch-stage').bounding_box()['height']>200)
+    print('errori',E);ok('nessun errore di pagina',not E)
+    print('TUTTO OK')
+finally:srv.kill()

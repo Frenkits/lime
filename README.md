@@ -10,6 +10,7 @@ LIME è un editor di codice che funziona nel browser e si installa come un'app. 
 - [La finestra](#la-finestra)
 - [Progetti](#progetti)
 - [Editor e file](#editor-e-file)
+- [Architecture Map](#architecture-map)
 - [Git](#git)
 - [Plugin](#plugin)
 - [Eseguire il codice](#eseguire-il-codice)
@@ -68,6 +69,9 @@ L'app si apre anche offline, dopo il primo avvio. L'AI cloud richiede internet.
 |---|---|
 | Explorer | Apre, crea (**Nuovo file**) ed elimina (**×**) i file |
 | Cerca | Cerca testo in tutti i file; un clic porta alla riga |
+| Architecture Map | Mappa interattiva dell’architettura del progetto |
+| Git | Commit, branch, cronologia e GitHub |
+| Plugin | Installa, scrive e avvia plugin |
 | Automazioni | Crea, avvia, modifica, sospende ed elimina le automazioni |
 | Snapshot | Crea e ripristina copie del progetto |
 | Stile | Cambia colore principale e dimensione del codice |
@@ -96,6 +100,40 @@ Puoi tenere più progetti, ognuno con i **suoi** file, schede aperte, automazion
 - Il completamento più ricco è per JavaScript, TypeScript, JSON, CSS e HTML; gli altri linguaggi hanno soprattutto i colori.
 - Su schermi touch, o se Monaco non si carica, resta l'editor semplice.
 - Le modifiche si salvano nel browser mentre scrivi. **Salva** serve anche ad avviare le automazioni "Al salvataggio".
+
+## Architecture Map
+
+Nella barra laterale, **Architecture Map** analizza i file del progetto e li disegna come un grafo. Al primo uso premi **Analyze Project**; poi la mappa si aggiorna da sola a ogni modifica.
+
+**Come è fatta:** un analizzatore legge il codice (albero sintattico per JavaScript e TypeScript) e produce i dati; la parte grafica li disegna soltanto. Gira in un processo separato, quindi l’interfaccia non si blocca, e rilegge solo i file cambiati.
+
+| Modalità | Cosa mostra |
+| --- | --- |
+| Overview | Cartelle e file; nei progetti grandi le cartelle si aprono con un doppio clic |
+| File Map | File e dipendenze, raggruppati per cartella |
+| Function Map | Funzioni, metodi, classi e chiamate |
+| Dependency Map | Dipendenze interne ed esterne, a colonne |
+| Component Map | Classi, componenti e moduli |
+| Entry Points | I punti di ingresso e ciò che raggiungono |
+
+- **Muoversi:** rotella o due dita per lo zoom, trascina lo sfondo o i nodi, mini-mappa, **Adatta** e **Reset**. Da tastiera: frecce, `+`, `-`, `0`.
+- **Dettagli:** un clic su un nodo mostra righe, funzioni, import, export, chi lo usa. **Apri nell’Editor** porta alla riga.
+- **Ricerca e filtri:** nella barra laterale, per nome, tipo, linguaggio, cartella, collegamento, interne o esterne, solo cicli.
+- **Statistiche:** file, cartelle, funzioni, classi, dipendenze, collegamenti, cicli e linguaggi. Un clic su **Cicli** mostra solo quelli.
+- **AI:** **Analyze with AI** e il menu **Azioni AI** inviano al modello i dati della mappa, non il codice. L’AI distingue fatti verificati e ipotesi; ogni modifica resta da approvare.
+- **Esporta:** PNG e SVG della vista, JSON e Markdown di tutto il progetto.
+- **Esclusioni:** `node_modules`, `dist`, file minificati e simili sono ignorati; l’elenco si cambia nella barra laterale.
+
+Linea continua significa collegamento dimostrato dal codice; tratteggiata significa potenziale o non determinabile.
+
+**Limiti:**
+
+- Linguaggi letti: JavaScript, TypeScript, HTML, CSS e JSON. Per aggiungerne altri si scrive un parser in `src/architecture/parsers/`.
+- Le chiamate decise solo durante l’esecuzione (callback, `oggetto.metodo()` di tipo ignoto, nomi calcolati) non vengono collegate: compaiono come “non determinabili”.
+- I tipi TypeScript non vengono controllati e gli alias di `tsconfig` non vengono risolti.
+- “Potenzialmente inutilizzato” è un’ipotesi: un file può essere caricato in modi che il codice non dichiara.
+- Oltre 1500 nodi in una vista vengono mostrati i più collegati.
+- Funziona nell’app web o installata, non nella versione a file singolo.
 
 ## Git
 

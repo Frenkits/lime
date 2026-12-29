@@ -7,6 +7,7 @@ import {isBusy,pending,discard} from '../ai/ai-engine.js';
 import {autoRunning} from '../automation/automation-engine.js';
 import {resetPreview} from '../automation/execution-engine.js';
 import {gitBusy,forget} from '../git/repo.js';
+import {forgetArchitecture} from '../architecture/client.js';
 import {pluginBusy} from '../plugins/host.js';
 const KEYS=['files','open','active','autos','snaps','activity','set','log','git','runs'];
 const TEMPLATES={
@@ -33,7 +34,7 @@ function rename(id,name){name=uniqueName(name,id);if(id===S.project.id)S.project
 const duplicate=id=>{const src=id===S.project.id?{name:S.project.name,data:pack()}:S.projects[id];const data=JSON.parse(JSON.stringify(src.data));
 data.snaps=[];data.activity=[];data.git=null;data.runs=[];addProject(src.name+' (copia)',data)};
 function remove(id){const others=list().filter(p=>p.id!==id);if(!others.length)return emit('notice','Non puoi eliminare l’unico progetto.');
-const drop=()=>{delete S.projects[id];forget(id);render()};
+const drop=()=>{delete S.projects[id];forget(id);forgetArchitecture(id);render()};
 if(id!==S.project.id)return drop();
 whenFree(()=>{load(others[0].id);drop()})}
 function ask(title,value,label,ok,...more){const i=el('input','');i.value=value;i.ariaLabel='Nome del progetto';i.placeholder='Nome del progetto';
