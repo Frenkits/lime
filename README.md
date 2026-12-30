@@ -273,6 +273,12 @@ In LM Studio attiva CORS nelle impostazioni del server. Chrome può chiedere il 
 ### Fare una richiesta
 Scrivila nella Command Palette, oppure usa `ai ...` nel terminale. L'AI propone e **tu approvi**: in Attività AI vedi le differenze, poi **Applica modifiche** o **Scarta**. Prima di applicare viene creato uno snapshot. **Annulla richiesta** interrompe quella in corso.
 
+- **Invia al modello** (in Attività AI): *File collegati* (predefinito: il file attivo, quelli che importa, chi lo usa e quelli che nomini), *Solo il file attivo* o *Tutto il progetto*. Analisi, revisioni, documentazione e richieste su “tutto” usano l’intero progetto anche con “File collegati”.
+- Prima di inviare LIME scrive la dimensione stimata (circa un token ogni 3 caratteri). Oltre 8.000 token in locale, o 50.000 online, chiede conferma.
+- Per i file esistenti il modello restituisce solo le parti da cambiare. Se non combaciano con il file, LIME lo dice e chiede il file intero.
+- Mentre lavora vedi se sta leggendo o scrivendo e da quanti secondi; il testo grezzo è richiudibile.
+- Se un servizio risponde con un errore (chiave, credito, limiti, dimensione, guasto) il messaggio dice cosa fare.
+
 ### Agenti, routing e squadra
 In **AI → Agenti e routing**:
 

@@ -13,9 +13,10 @@ if(e.status===404)return new Error('modello “'+c.model+'” non trovato in Oll
 if(/memory/i.test(m))return new Error('memoria insufficiente per questo modello: scegline uno più piccolo.');
 return e}
 const body=(c,messages,num_ctx,extra)=>({model:c.model,stream:true,think:false,keep_alive:'30m',options:{num_ctx},messages,...extra});
-async function chat(c,{system,prompt,onText,onThink,signal,context}){let text='',thought=false,usage={},truncated=false;
+async function chat(c,{system,prompt,onText,onThink,signal,context,expect=0}){let text='',thought=false,usage={},truncated=false;
 // num_ctx esplicito: il valore predefinito di Ollama taglierebbe in silenzio il progetto. Più è piccolo, meno memoria serve.
-const size=Math.ceil((system.length+prompt.length)/3),num_ctx=Math.min(context||32768,Math.max(4096,size+3072));
+// Lo spazio per la risposta cresce con il file da modificare; a scatti di 4096 il modello si ricarica meno spesso.
+const size=Math.ceil((system.length+prompt.length)/3),num_ctx=Math.min(context||32768,Math.ceil((size+Math.max(3072,expect))/4096)*4096);
 if(context&&size>context)throw new Error('il progetto supera il contesto di questo modello. Scegli un agente che legge solo il file attivo.');
 try{await lines(await request(c.endpoint+'/api/chat',{signal,body:body(c,[{role:'system',content:system},{role:'user',content:prompt}],num_ctx,{format:'json'})}),j=>{
 if(j.message?.thinking){thought=true;onThink?.()}

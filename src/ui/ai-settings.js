@@ -60,7 +60,7 @@ c.append(card(el('h3','AI Router'),check('Routing automatico (spento: usa sempre
 row(el('span','Riserva in caso di errore'),select(options('Nessuna'),r.fallback,v=>{r.fallback=v;save()},'Riserva')),el('small','Se la riserva è un servizio cloud, in caso di errore il codice del progetto viene inviato lì.')));
 for(const a of S.ai.agents){const t=el('textarea','');t.value=a.instructions;t.ariaLabel='Istruzioni';t.onchange=()=>{a.instructions=t.value;save()};
 c.append(card(el('h3',a.name),select(options('Modello: secondo le impostazioni'),a.model,v=>{a.model=v;save()},'Modello di '+a.name),...(a.model&&!parse(a.model)?[el('small','Il modello assegnato non è disponibile.')]:[]),t,
-select(Object.entries(TASKS),a.task,v=>{a.task=v;save()},'Attività'),select([['project','Legge tutto il progetto'],['file','Legge solo il file attivo']],a.context,v=>{a.context=v;save()},'Contesto'),
+select(Object.entries(TASKS),a.task,v=>{a.task=v;save()},'Attività'),select([['project','Segue “Invia al modello”'],['file','Legge solo il file attivo']],a.context,v=>{a.context=v;save()},'Contesto'),
 check('Può proporre modifiche ai file',a.write,v=>{a.write=v;save()}),row(el('span','Attesa massima senza risposta (secondi)'),(()=>{const i=input(a.timeout,'Secondi','number');i.onchange=()=>{a.timeout=Math.max(10,+i.value||300);save()};return i})()),
 el('button','Rimuovi',()=>confirmBox('Rimuovere '+a.name+'?',()=>{S.ai.agents=S.ai.agents.filter(x=>x!==a);save()}))))}
 const goal=input('','Obiettivo per la squadra'),chosen=[];

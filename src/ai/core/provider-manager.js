@@ -33,14 +33,23 @@ if(!p.models.some(m=>m.id===p.model))p.model=p.models[0]?.id||'';p.status=p.mode
 if(ready(p)&&!ready(find(S.ai.active)||{type:'custom'}))S.ai.active=id}
 catch(e){p.status='errore';p.error=redact(e.name==='TimeoutError'?'nessuna risposta entro 15 secondi.':e.message)}persist();emit('ai:config');return p}
 // Invio unificato: stessa richiesta e stessa risposta per qualsiasi provider.
-async function complete(id,model,{system,prompt,onText,onThink,signal,timeout=300}){const p=find(id);if(!p||!ready({...p,model}))throw new Error('provider non pronto: apri AI e premi “Prova connessione”.');
+// Cosa fare quando un servizio risponde con un errore. Il messaggio originale resta in coda.
+function advise(e){const m=e.message,s=e.status;
+const tip=s===401||s===403?'La chiave API non è valida o non ha i permessi: controllala in AI.':
+s===402||/insufficient.?(quota|credit|balance)|credit balance/i.test(m)?'Credito finito: ricarica sul sito del provider oppure scegli un altro modello.':
+s===429?'Troppe richieste o limite raggiunto: aspetta un minuto e riprova.':
+s===413||/context.{0,20}(length|window)|too long|maximum.{0,20}tokens/i.test(m)?'Richiesta troppo grande: in “Invia al modello” scegli “Solo il file attivo”.':
+s===404?'Modello o indirizzo non trovato: in AI premi “Prova connessione” e scegli un modello dell’elenco.':
+s>=500?'Il servizio ha un problema temporaneo: riprova tra poco.':'';
+return tip?tip+' ('+m+')':m}
+async function complete(id,model,{system,prompt,expect,onText,onThink,signal,timeout=300}){const p=find(id);if(!p||!ready({...p,model}))throw new Error('provider non pronto: apri AI e premi “Prova connessione”.');
 const local=isLocal(p),base={provider:id,model,local};guard(local);
 // Il tempo massimo riguarda il silenzio, non la durata totale: finché il modello scrive, non viene interrotto.
 const wait=(local?Math.max(timeout,600):timeout)*1000,idle=new AbortController();let timer;
 const alive=()=>{clearTimeout(timer);timer=setTimeout(()=>idle.abort(),wait)};alive();
 const sig=AbortSignal.any([idle.signal,...(signal?[signal]:[])]);
-try{const r=await TYPES[p.type][1].chat({...config(p),model},{system,prompt,onText:t=>{alive();onText?.(t)},onThink:()=>{alive();onThink?.()},signal:sig,context:p.models.find(m=>m.id===model)?.context});
+try{const r=await TYPES[p.type][1].chat({...config(p),model},{system,prompt,expect,onText:t=>{alive();onText?.(t)},onThink:()=>{alive();onThink?.()},signal:sig,context:p.models.find(m=>m.id===model)?.context});
 const warn=record({...base,...r.usage});if(warn)emit('notice',warn);return r}
-catch(e){const msg=signal?.aborted?'richiesta annullata.':sig.aborted?'tempo scaduto: nessuna risposta per '+wait/1000+' secondi.':redact(e.message);record({...base,error:msg});throw Object.assign(new Error(msg),{cancelled:!!signal?.aborted,status:e.status})}
+catch(e){const msg=signal?.aborted?'richiesta annullata.':sig.aborted?'tempo scaduto: nessuna risposta per '+wait/1000+' secondi.':redact(advise(e));record({...base,error:msg});throw Object.assign(new Error(msg),{cancelled:!!signal?.aborted,status:e.status})}
 finally{clearTimeout(timer)}}
 export {TYPES,list,find,isLocal,needsKey,ready,addProvider,removeProvider,testProvider,complete,config};
