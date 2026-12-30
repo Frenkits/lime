@@ -3,7 +3,7 @@ import {el,row,confirmBox} from '../ui/components.js';
 import {note} from '../ui/notifications.js';
 import {openFile} from '../editor/tabs.js';
 import {snapshot} from '../storage/snapshot-manager.js';
-import {diff} from './diff-manager.js';
+import {diffNodes} from './diff-manager.js';
 import {on,emit,render,bottom} from '../core/event-bus.js';
 import {complete,find,isLocal} from './core/provider-manager.js';
 import {choose,tokens,SCOPES} from './context.js';
@@ -75,6 +75,6 @@ const pickScope=el('select','');pickScope.ariaLabel='Invia al modello';pickScope
 for(const[v,t]of SCOPES)pickScope.add(new Option('Invia al modello: '+t,v));pickScope.value=S.ai.scope;pickScope.onchange=()=>{S.ai.scope=pickScope.value;persist()};o.append(pickScope);
 if(question)o.append(el('p',question.text,'tag warn'),row(el('button','Invia comunque',()=>question.answer(true),'p'),el('button','Non inviare',()=>question.answer(false))));
 else if(busy){const p=el('pre',status());p.id='live';const raw=el('details',''),text=el('pre',live.slice(-1500));text.id='liveraw';raw.open=rawOpen;raw.ontoggle=()=>rawOpen=raw.open;raw.append(el('summary','Testo grezzo'),text);o.append(p,raw,el('button','Annulla richiesta',cancel))}
-if(!proposal)return;o.append(el('pre',proposal.note));for(const f of proposal.files){o.append(el('b',f.name));diff(S.files[f.name]||'',f.content).forEach(([s,l])=>o.append(el('pre',s+' '+l,null,s==='+'?'add':s==='-'?'del':'')))}
+if(!proposal)return;o.append(el('pre',proposal.note));for(const f of proposal.files){o.append(el('b',f.name));o.append(...diffNodes(S.files[f.name]||'',f.content))}
 o.append(row(el('button','Applica modifiche',()=>{const go=()=>{snapshot('Prima delle modifiche AI');proposal.files.forEach(f=>S.files[f.name]=f.content);const n=proposal.files[0]?.name;proposal=null;say('Applicate. Per annullare, apri Snapshot.');n?openFile(n):render()};proposal.files.some(f=>S.files[f.name]!==proposal.base[f.name])?confirmBox('I file sono cambiati dopo la richiesta. Sovrascrivere?',go):go()},'p'),el('button','Scarta',()=>{proposal=null;bottom()})))});
 export {ai,pending,cancel,isBusy,discard};

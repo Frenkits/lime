@@ -28,7 +28,9 @@ try:
     before=S()['files']['main.js']
     view();g.click('#side button:has-text("Esempi")');g.click('dialog button:has-text("Ordina righe")');g.click('dialog button:has-text("Installa plugin")')
     g.locator('#side button',has_text='▶ Ordina righe').click();g.wait_for_selector('#out >> text=ha modificato')
-    s=S();ok('scrittura con snapshot',s['files']['main.js']!=before and s['snaps'][0]['label']=='Prima del plugin Ordina righe' and s['snaps'][0]['files']['main.js']==before)
+    g.wait_for_function("JSON.parse(localStorage.lime).snaps.every(s=>!s.files)")
+    snap_files=lambda x:x.get('files') or g.evaluate("""id=>new Promise(ok=>{const r=indexedDB.open('lime-snapshots');r.onsuccess=()=>{const q=r.result.transaction('files').objectStore('files').get(id);q.onsuccess=()=>ok(q.result)}})""",x['snap'])
+    s=S();ok('scrittura con snapshot',s['files']['main.js']!=before and s['snaps'][0]['label']=='Prima del plugin Ordina righe' and snap_files(s['snaps'][0])['main.js']==before)
     g.keyboard.press('Control+k');g.keyboard.type('conta righe');g.keyboard.press('Enter');g.wait_for_selector('#out >> text=parole');ok('dalla palette',1)
     add(plugin('Senza permessi',"const r=[];for(const f of[()=>lime.files.list(),()=>lime.files.read('main.js'),()=>lime.editor.active(),()=>lime.files.write('hack.js','1'),()=>lime.ai.ask('x')])try{await f();r.push('PASSATO')}catch(e){r.push('no')}\nawait lime.ui.log(r.join(','))"))
     run('Senza permessi');ok('permessi rispettati','no,no,no,no,no' in out() and 'hack.js' not in S()['files'])

@@ -2,7 +2,7 @@
 import {S,ui,persist} from '../core/state.js';
 import {el,row,modal,close,confirmBox} from '../ui/components.js';
 import {note} from '../ui/notifications.js';
-import {diff} from '../ai/diff-manager.js';
+import {diffNodes} from '../ai/diff-manager.js';
 import {on,emit,side} from '../core/event-bus.js';
 import * as git from './repo.js';
 import * as hub from './github.js';
@@ -16,7 +16,7 @@ const later=()=>{clearTimeout(timer);if(S.git&&ui.view==='Git')timer=setTimeout(
 const act=async(promise,done)=>{try{const r=await promise;done?.(r)}catch(e){emit('notice','Git: '+e.message);ui.tab='Console';emit('panel')}await refresh();side()};
 
 function showDiff(title,files){const box=el('div','');box.style.cssText='max-height:60vh;overflow:auto';
-for(const f of files){box.append(el('b',SIGN[f.state]+' '+f.name+' ('+f.state+')'));for(const[s,l]of diff(f.before,f.after))box.append(el('pre',s+' '+l,null,s==='+'?'add':s==='-'?'del':''))}
+for(const f of files){box.append(el('b',SIGN[f.state]+' '+f.name+' ('+f.state+')'));box.append(...diffNodes(f.before,f.after))}
 if(!files.length)box.append(el('p','Nessuna differenza.'));modal(el('p',title),box,el('button','Chiudi',close))}
 function askName(then){if(S.gitUser)return then();const n=el('input',''),m=el('input','');n.placeholder='Il tuo nome';n.ariaLabel='Nome';m.placeholder='Email (facoltativa)';m.ariaLabel='Email';
 modal(el('p','Che nome scrivo nei commit?'),n,m,row(el('button','Annulla',close),el('button','Continua',()=>{if(!n.value.trim())return n.focus();S.gitUser={name:n.value.trim().replace(/[<>\n]/g,''),email:m.value.trim().replace(/[<>\s]/g,'')};persist();close();then()},'p')));n.focus()}

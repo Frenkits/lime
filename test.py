@@ -6,7 +6,9 @@ with sync_playwright() as p:
     g.on('pageerror',lambda e:E.append(str(e)));g.on('console',lambda m:m.type=='error' and 'ERR_FAILED' not in m.text and E.append(m.text))
     g.add_init_script(mock)
     g.route('**/*',lambda r:r.fulfill(body=html,content_type='text/html') if r.request.url=='http://lime.test/' else r.abort())
-    g.goto('http://lime.test/');ok=lambda n,v:print(n,bool(v))
+    g.goto('http://lime.test/')
+    def ok(n,v):
+        print(n,bool(v));assert v,n
     g.click('#brun');g.wait_for_timeout(1200);ok('run',g.locator('#out >> text=Totale: 5').count())
     g.click('#btabs >> text=Terminale');g.fill('#cli','run index.html');g.press('#cli','Enter');g.wait_for_timeout(1200);ok('html',g.frame_locator('iframe').locator('h1').count())
     g.click('#bsave');g.wait_for_timeout(1500);ok('auto',g.evaluate("localStorage.lime.includes('automation:completed')"))

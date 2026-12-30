@@ -60,7 +60,7 @@ L'app si apre anche offline, dopo il primo avvio. L'AI cloud richiede internet.
 | AI | Provider, modelli locali, agenti, consumi |
 | App | Esporta, importa, aggiornamenti, installazione |
 | Aggiorna | Compare quando c'è una versione nuova |
-| Salva / Esegui | Salva o esegue il file attivo |
+| Salva / Esegui | Salva il file attivo / avvia il progetto |
 | Comandi | Apre la Command Palette |
 | ☰ | Mostra o nasconde la barra laterale |
 
@@ -222,7 +222,9 @@ lime.command('Saluta', async () => {
 ## Eseguire il codice
 
 - **File `.js`**: l'output di `console.log` compare in Console, gli errori in Problemi.
-- **File `.html`**: si vede in Anteprima. Gli script e i CSS del progetto richiamati dalla pagina vengono inclusi.
+- **File `.html`**: si vede in Anteprima. Gli script e i CSS del progetto richiamati dalla pagina vengono inclusi, anche con `type="module"`, `defer` o `async`. Funzionano gli `import` tra file del progetto (percorsi che iniziano con `./`, `../` o `/`); le librerie scritte solo per nome non sono incluse.
+- **Esegui** avvia il progetto: la pagina aperta, altrimenti `index.html`, altrimenti il file aperto. Se hai aperto un `.js` vedi la Console; la pagina è nella scheda Anteprima. Per eseguire solo il file aperto: **Comandi → Esegui il file aperto**.
+- Nell'Explorer, **✎** rinomina un file (gli `import` negli altri file non si aggiornano da soli).
 - Il codice gira in un riquadro isolato, senza accesso ai tuoi file o alle chiavi AI.
 
 ## Terminale
@@ -337,7 +339,7 @@ Nella palette scrivi per filtrare, scorri con le frecce e premi Invio. Contiene 
 
 ## Snapshot, backup e dati
 
-- **Snapshot**: copie dei file, create a mano o prima di operazioni rischiose. Restano le ultime 15 per progetto.
+- **Snapshot**: copie dei file, create a mano o prima di operazioni rischiose. Restano le ultime 15 per progetto. Le copie stanno in uno spazio a parte del browser (IndexedDB), così non riempiono la memoria usata per salvare i file.
 - **Esporta progetto** (menu App): salva nome, file, automazioni e stile del progetto aperto in un `.json`. Le chiavi non sono incluse.
 - **Importa**: crea un **nuovo** progetto, senza toccare quelli esistenti. Le automazioni importate arrivano in pausa.
 - **I dati stanno nel browser.** Cancellando i dati del sito li perdi: esporta spesso.
