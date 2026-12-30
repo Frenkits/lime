@@ -17,6 +17,7 @@ import {setSample} from './ai/adapters/claude-page.js';
 import {showAi,startAiUi} from './ui/ai-settings.js';
 import {addProvider,testProvider,find} from './ai/core/provider-manager.js';
 import {appMenu} from './ui/app-menu.js';
+import {openFromPc} from './storage/from-pc.js';
 import {saveAll} from './storage/backup.js';
 import {startKeep} from './storage/keep.js';
 import {startFolder} from './storage/safe-folder.js';
@@ -50,7 +51,7 @@ register('Vista','Mostra o nascondi sidebar',()=>toggleSide());
 register('Tema','Lime',theme('#B7FF35'));register('Tema','Verde secondario',theme('#80D923'));
 for(const g of ['Trova e correggi tutti i bug','Spiega il file attivo','Genera i test','Crea README.md'])register('LIME AI',g,go(()=>ai(g)));
 $('bcc').onclick=()=>show($('center').hidden);
-register('Progetto','Nuovo progetto',newProject);register('Progetto','Gestisci progetti',manage);register('Git','Apri pannello Git',go(openGit));register('Git','Push su GitHub',go(gitQuick('push')));register('Git','Pull da GitHub',go(gitQuick('pull')));register('Vista','Apri Architecture Map',go(()=>{ui.view='Architecture Map';toggleSide(true);side()}));register('Plugin','Gestisci plugin',go(()=>{ui.view='Plugin';toggleSide(true);side()}));
+register('Progetto','Nuovo progetto',newProject);register('Progetto','Apri dal PC',openFromPc);register('Progetto','Gestisci progetti',manage);register('Git','Apri pannello Git',go(openGit));register('Git','Push su GitHub',go(gitQuick('push')));register('Git','Pull da GitHub',go(gitQuick('pull')));register('Vista','Apri Architecture Map',go(()=>{ui.view='Architecture Map';toggleSide(true);side()}));register('Plugin','Gestisci plugin',go(()=>{ui.view='Plugin';toggleSide(true);side()}));
 // Solo per i test: tempo massimo ridotto.
 if(new URLSearchParams(location.search).has('fastplugin'))setLimit(2000);
 // Tutto quello che legge i file parte solo quando ci sono.

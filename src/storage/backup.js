@@ -55,4 +55,4 @@ persist();emit('plugins:changed');render();
 emit('notice','Ripristinati '+done+' progetti, aggiunti a quelli che avevi. Automazioni e plugin ripristinati sono in pausa.'+(failed.length?' NON ripristinati: '+failed.join('; '):''))}
 catch(e){emit('notice','Ripristino non riuscito: '+e.message)}}
 async function restoreFile(file){let d;try{d=JSON.parse(await file.text())}catch{return emit('notice','File non valido: non è una copia di LIME.')}await restoreAll(d)}
-export {saveAll,restoreAll,restoreFile,collect};
+export {saveAll,restoreAll,restoreFile,collect,KEY};
