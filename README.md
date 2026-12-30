@@ -123,6 +123,7 @@ Nella barra laterale, **Architecture Map** analizza i file del progetto e li dis
 - Rotella o due dita per lo zoom, trascina lo sfondo o i nodi, mini-mappa, **Adatta**, **Reset**. Da tastiera: frecce, `+`, `-`, `0`.
 - **Mini-mappa del codice** (nell'editor completo): accesa di serie, **⤢** cambia grandezza e **×** la nasconde; LIME ricorda la scelta. Segna errori (rosso), avvisi (arancione), selezione (bianco), risultati di **Cerca** (viola) e, sul bordo, le righe nuove (verde) e cambiate (azzurro) rispetto all'ultimo commit. In **Stile** scegli lettere o blocchetti. Se la finestra è stretta si nasconde da sola.
 - **Cerca** mostra i primi 200 risultati e dice quanti sono in tutto.
+- **Spazio:** i file dei progetti stanno nella memoria grande del browser (IndexedDB), quindi si possono superare i 5 MB. Finché sono piccoli (circa 2 MB) restano anche nel vecchio posto.
 - **I tuoi dati:** LIME chiede al browser di conservarli e, se non salvi una copia di tutto da 14 giorni, te lo ricorda.
 - **Pubblicazione:** GitHub esegue tutti i test (circa 10 minuti) e pubblica solo se passano.
 - **Mini-mappa di Architecture Map:** clic o trascinamento per spostarti, rotella per lo zoom. Mostra la selezione (anello bianco), i risultati della ricerca (arancione), i cicli (rosso) e segue **Colora per**. **⤢** cambia grandezza (piccola, media, grande), **×** la nasconde; LIME ricorda la scelta.

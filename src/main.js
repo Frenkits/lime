@@ -1,4 +1,4 @@
-import {S,persist,ui,out} from './core/state.js';
+import {S,persist,ui,out,loading} from './core/state.js';
 import {stop,clearData} from './automation/execution-engine.js';
 import {note} from './ui/notifications.js';
 import {$} from './ui/components.js';
@@ -52,12 +52,15 @@ $('bcc').onclick=()=>show($('center').hidden);
 register('Progetto','Nuovo progetto',newProject);register('Progetto','Gestisci progetti',manage);register('Git','Apri pannello Git',go(openGit));register('Git','Push su GitHub',go(gitQuick('push')));register('Git','Pull da GitHub',go(gitQuick('pull')));register('Vista','Apri Architecture Map',go(()=>{ui.view='Architecture Map';toggleSide(true);side()}));register('Plugin','Gestisci plugin',go(()=>{ui.view='Plugin';toggleSide(true);side()}));
 // Solo per i test: tempo massimo ridotto.
 if(new URLSearchParams(location.search).has('fastplugin'))setLimit(2000);
-startShell();startProjects();render();archive();emit('project:opened',S.project.name);$('bapp').onclick=appMenu;register('App','Impostazioni, esporta e aggiornamenti',appMenu);register('App','Salva una copia di tutto',saveAll);
+// Tutto quello che legge i file parte solo quando ci sono.
+function start(){startShell();startProjects();render();archive();emit('project:opened',S.project.name);$('bapp').onclick=appMenu;register('App','Impostazioni, esporta e aggiornamenti',appMenu);register('App','Salva una copia di tutto',saveAll);
 startAiUi();
 for(const[n,id,k]of[['Trova','actions.find','Ctrl+F'],['Sostituisci','editor.action.startFindReplaceAction','Ctrl+H'],['Formatta documento','editor.action.formatDocument','Shift+Alt+F'],['Vai al simbolo','editor.action.quickOutline','Ctrl+Shift+O'],['Vai alla riga','editor.action.gotoLine','Ctrl+G'],['Rinomina simbolo','editor.action.rename','F2']])register('Editor',n,go(action(id)),k);
 startMonaco({save,palette});
 window.claude?.use('sample').then(async s=>{if(!s)return;setSample(s);await testProvider((find('page')||addProvider('page')).id)});
 register('AI','AI Providers',()=>showAi(true,'Provider'));register('AI','Modelli locali',()=>showAi(true,'Modelli locali'));register('AI','Agenti e routing',()=>showAi(true,'Agenti e routing'));register('AI','Consumi',()=>showAi(true,'Consumi'));
-startPwa();startKeep();
+startPwa();startKeep();}
+if(!loading)start();else{modal(el('p','Carico i tuoi file…'));$('dlg').oncancel=e=>e.preventDefault();
+loading.then(()=>{$('dlg').oncancel=null;$('dlg').close();start()},()=>modal(el('p','Non riesco a leggere i tuoi file. Non ho modificato niente: chiudi le altre schede di LIME e ricarica.'),el('button','Ricarica',()=>location.reload(),'p')))}
 
 export {theme};
