@@ -224,6 +224,9 @@ lime.command('Saluta', async () => {
 - **File `.js`**: l'output di `console.log` compare in Console, gli errori in Problemi.
 - **File `.html`**: si vede in Anteprima. Gli script e i CSS del progetto richiamati dalla pagina vengono inclusi, anche con `type="module"`, `defer` o `async`. Funzionano gli `import` tra file del progetto (percorsi che iniziano con `./`, `../` o `/`); le librerie scritte solo per nome non sono incluse.
 - **Esegui** avvia il progetto: la pagina aperta, altrimenti `index.html`, altrimenti il file aperto. Se hai aperto un `.js` vedi la Console; la pagina è nella scheda Anteprima. Per eseguire solo il file aperto: **Comandi → Esegui il file aperto**.
+- **Ferma** (accanto a Esegui, o nei Comandi) chiude il programma in esecuzione, anche un ciclo infinito. I file `.js` che non usano la pagina girano in un Worker separato. **Limite:** per le pagine HTML (e i `.js` che usano la pagina), Chrome sul computer le tiene separate da LIME; con Firefox, Safari o sul telefono un ciclo infinito può bloccare l'app (in quel caso ricarica).
+- Le automazioni partite da sole (al salvataggio, a tempo) **chiedono prima di chiamare l'AI**, e le loro prove si chiudono dopo pochi secondi. Il passo **Esegui il file** prova la pagina che usa quel file.
+- Gli avvisi compaiono anche in un riquadro in basso a destra. La proposta AI non ancora applicata resta anche se ricarichi. Nel Terminale **freccia su e giù** richiamano i comandi.
 - Nell'Explorer, **✎** rinomina un file (gli `import` negli altri file non si aggiornano da soli).
 - Il codice gira in un riquadro isolato, senza accesso ai tuoi file o alle chiavi AI.
 

@@ -1,4 +1,6 @@
-import {S,persist,ui} from './core/state.js';
+import {S,persist,ui,out} from './core/state.js';
+import {stop} from './automation/execution-engine.js';
+import {note} from './ui/notifications.js';
 import {$} from './ui/components.js';
 import {paint,scroll} from './editor/syntax.js';
 import {drawEditor,newFile,save,exec,execFile} from './editor/editor.js';
@@ -27,7 +29,11 @@ on('render',drawEditor);on('render',drawProjects);on('stale',()=>{modal(el('p','
 $('code').oninput=()=>{S.files[S.active]=$('code').value;paint();persist();emit('editor:changed',S.active)};$('code').onscroll=scroll;
 $('code').onkeydown=e=>{if(e.key==='Tab'&&!e.shiftKey){e.preventDefault();e.target.setRangeText('  ',e.target.selectionStart,e.target.selectionEnd,'end');e.target.oninput()}};
 onkeydown=e=>{if(!(e.ctrlKey||e.metaKey))return;const k=e.key.toLowerCase();if(k==='p'&&e.shiftKey){e.preventDefault();palette()}if(k==='k'){e.preventDefault();palette()}if(k==='s'){e.preventDefault();save()}};
-$('cli').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();term(e.target.value);e.target.value=''}};$('bsave').onclick=save;$('brun').onclick=exec;$('bcmd').onclick=palette;
+// Freccia su e giù richiamano i comandi già scritti.
+let past=[],at=0;try{past=JSON.parse(sessionStorage.getItem('lime-cli'))||[]}catch{}at=past.length;
+$('cli').onkeydown=e=>{const i=e.target;if(e.key==='Enter'){e.preventDefault();const v=i.value;if(v.trim()){if(past.at(-1)!==v)past.push(v);past=past.slice(-50);try{sessionStorage.setItem('lime-cli',JSON.stringify(past))}catch{}}at=past.length;term(v);i.value=''}
+else if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();at=Math.max(0,Math.min(past.length,at+(e.key==='ArrowUp'?-1:1)));i.value=past[at]??''}};$('bsave').onclick=save;$('brun').onclick=exec;
+const halt=()=>{if(!out.frame)return;stop();note('Console','Programma fermato.')};$('bstop').onclick=halt;on('run:changed',()=>{$('bstop').hidden=!out.frame});register('Esegui','Ferma il programma',halt);$('bcmd').onclick=palette;
 $('grip').onpointerdown=e=>{const g=e.target;g.setPointerCapture(e.pointerId);g.onpointermove=m=>document.documentElement.style.setProperty('--bh',Math.max(90,Math.min(innerHeight*.7,innerHeight-m.clientY))+'px');g.onpointerup=()=>g.onpointermove=null};
 setInterval(()=>fire('timer',S.active),300000);
 const theme=c=>()=>{S.set.accent=c;render()};

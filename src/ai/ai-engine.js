@@ -10,12 +10,14 @@ import {choose,tokens,SCOPES} from './context.js';
 import {applyEdits} from './edits.js';
 import {route,fallbackFor,taskOf} from './core/router.js';
 import {agentFor} from './agents/agents.js';
-let proposal=null,busy=false,abort=null,live='',current='',started=0,thinking=false,question=null,rawOpen=false;
+let proposal=S.proposal||null,busy=false,abort=null,live='',current='',started=0,thinking=false,question=null,rawOpen=false;
 S.ai.scope??='linked';
 const seconds=()=>Math.round((Date.now()-started)/1000)+' s';
 const status=()=>(live?'Il modello sta scrivendo · circa '+tokens(live.length)+' token · ':thinking?'Il modello sta ragionando… ':'In attesa del modello (sta leggendo la richiesta)… ')+seconds();
 const paintLive=()=>{const o=document.getElementById('live'),r=document.getElementById('liveraw');if(o&&!question)o.textContent=status();if(r)r.textContent=live.slice(-1500)};
-const pending=()=>proposal,cancel=()=>{question?.answer(false);abort?.abort()},isBusy=()=>busy,discard=()=>{proposal=null;bottom()};
+const pending=()=>proposal,cancel=()=>{question?.answer(false);abort?.abort()},isBusy=()=>busy,discard=()=>{keep(null);bottom()};
+// La proposta si salva col progetto: ricaricando la pagina è ancora lì.
+function keep(p){proposal=p;if(p)S.proposal=p;else delete S.proposal;persist()}
 const say=m=>note('Attività AI',m);
 // Richieste molto grandi: si parte solo se confermi.
 const BIG={local:8000,online:50000};
@@ -68,7 +70,7 @@ const base={...S.files},files={...S.files},notes=[],used=[];let result={};
 try{const chain=agents?.length?agents.map(id=>agentFor(task,id)):[agentFor(task)];
 for(const a of chain){const r=await step(goal,a,a?.task||task,files,notes,data);notes.push((a?.name||'AI')+': '+r.note);used.push(r.to.model)}
 const changed=Object.keys(files).filter(n=>files[n]!==base[n]).map(name=>({name,content:files[name]}));
-const text=notes.join('\n\n');if(changed.length)proposal={note:text+'\n\nModelli: '+[...new Set(used)].join(', '),files:changed,base};else say(text);result={text,proposal:changed.length>0};emit('ai:completed',goal)}
+const text=notes.join('\n\n');if(changed.length)keep({note:text+'\n\nModelli: '+[...new Set(used)].join(', '),files:changed,base:Object.fromEntries(changed.filter(f=>Object.hasOwn(base,f.name)).map(f=>[f.name,base[f.name]]))});else say(text);result={text,proposal:changed.length>0};emit('ai:completed',goal)}
 catch(e){result={error:e.message};emit('ai:error',goal);say('Richiesta non riuscita: '+e.message)}clearInterval(clock);busy=false;abort=null;live='';question=null;persist();bottom();return result}
 on('panel:extra',o=>{if(ui.tab!=='Attività AI')return;
 const pickScope=el('select','');pickScope.ariaLabel='Invia al modello';pickScope.title='Quali file leggere. Analisi, revisioni e richieste su “tutto” usano l’intero progetto anche con “File collegati”.';
@@ -76,5 +78,6 @@ for(const[v,t]of SCOPES)pickScope.add(new Option('Invia al modello: '+t,v));pick
 if(question)o.append(el('p',question.text,'tag warn'),row(el('button','Invia comunque',()=>question.answer(true),'p'),el('button','Non inviare',()=>question.answer(false))));
 else if(busy){const p=el('pre',status());p.id='live';const raw=el('details',''),text=el('pre',live.slice(-1500));text.id='liveraw';raw.open=rawOpen;raw.ontoggle=()=>rawOpen=raw.open;raw.append(el('summary','Testo grezzo'),text);o.append(p,raw,el('button','Annulla richiesta',cancel))}
 if(!proposal)return;o.append(el('pre',proposal.note));for(const f of proposal.files){o.append(el('b',f.name));o.append(...diffNodes(S.files[f.name]||'',f.content))}
-o.append(row(el('button','Applica modifiche',()=>{const go=()=>{snapshot('Prima delle modifiche AI');proposal.files.forEach(f=>S.files[f.name]=f.content);const n=proposal.files[0]?.name;proposal=null;say('Applicate. Per annullare, apri Snapshot.');n?openFile(n):render()};proposal.files.some(f=>S.files[f.name]!==proposal.base[f.name])?confirmBox('I file sono cambiati dopo la richiesta. Sovrascrivere?',go):go()},'p'),el('button','Scarta',()=>{proposal=null;bottom()})))});
+o.append(row(el('button','Applica modifiche',()=>{const go=()=>{snapshot('Prima delle modifiche AI');proposal.files.forEach(f=>S.files[f.name]=f.content);const n=proposal.files[0]?.name;keep(null);say('Applicate. Per annullare, apri Snapshot.');n?openFile(n):render()};proposal.files.some(f=>S.files[f.name]!==proposal.base[f.name])?confirmBox('I file sono cambiati dopo la richiesta. Sovrascrivere?',go):go()},'p'),el('button','Scarta',discard)))});
 export {ai,pending,cancel,isBusy,discard};
+if(proposal)setTimeout(()=>emit('notice','Hai una proposta dell’AI da rivedere in Attività AI.'),0);

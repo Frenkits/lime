@@ -1,7 +1,8 @@
 import {S,persist} from '../core/state.js';
 import {note} from '../ui/notifications.js';
 import {snapshot} from '../storage/snapshot-manager.js';
-import {check,run} from './execution-engine.js';
+import {check,run,pageFor} from './execution-engine.js';
+import {$,el,row,modal,close} from '../ui/components.js';
 import {ai,cancel} from '../ai/ai-engine.js';
 import {commit} from '../git/repo.js';
 import {run as runPlugin,stop as stopPlugin} from '../plugins/host.js';
@@ -16,14 +17,17 @@ function test(c,cond){const v=expand(c,cond.value),x=String(Object.hasOwn(c.vars
 if(cond.type==='errors')return c.errors.length>0;if(cond.type==='noerrors')return!c.errors.length;
 if(cond.type==='contains')return(S.files[c.file]??'').includes(v);if(cond.type==='ends')return c.file.endsWith(v);
 if(cond.type==='greater')return Number(x)>Number(v);return x===v}
-const useAi=async(c,goal,task)=>{if(++c.ai>5)throw new Error('massimo 5 richieste AI per esecuzione.');say(c,'chiedo all’AI (le modifiche restano da approvare in Attività AI)');await ai(goal,{task})};
+// Un'automazione partita da sola chiede prima di usare l'AI.
+function allow(c,goal){const d=$('dlg');if(d.open)return Promise.resolve(false);
+return new Promise(ok=>{let yes=false;modal(el('p','L’automazione “'+c.name+'” vuole chiedere all’AI:'),el('pre',goal.slice(0,800)),row(el('button','No, non ora',close),el('button','Chiedi all’AI',()=>{yes=true;close()},'p')));d.addEventListener('close',()=>ok(yes),{once:true})})}
+const useAi=async(c,goal,task)=>{if(c.auto&&!await allow(c,goal))return say(c,'AI non chiamata');if(c.cancel)throw new Stop();if(++c.ai>5)throw new Error('massimo 5 richieste AI per esecuzione.');say(c,'chiedo all’AI (le modifiche restano da approvare in Attività AI)');await ai(goal,{task})};
 async function step(c,s){if(c.cancel)throw new Stop();if(++c.count>500)throw new Error('troppi passi: controlla i cicli.');
 const n=c.file,has=Object.hasOwn(S.files,n);
 if(typeof s==='string'){
 if(s==='snap'){snapshot(c.name);return say(c,'snapshot creato')}
 if(!has)return say(c,'nessun file su cui lavorare');
 if(s==='check'){const e=check(n);if(e){c.errors.push(e);note('Problemi',e);say(c,e)}else say(c,e===null?n+': sintassi non verificabile qui, usa Esegui.':n+': sintassi corretta.')}
-else if(s==='run'){const e=await run(n);c.errors.push(...e);say(c,'eseguito '+n+(e.length?': '+e.join('; '):''))}
+else if(s==='run'){const page=pageFor(n),e=await run(page,{temporary:c.auto});c.errors.push(...e);say(c,'eseguito '+page+(page!==n?' (la pagina che usa '+n+')':'')+(e.length?': '+e.join('; '):''))}
 else if(s==='fix'){if(c.errors.length)await useAi(c,'Correggi in '+n+': '+c.errors.join('; '),'debug')}
 else if(s==='review')await useAi(c,'Rivedi '+n+' e proponi miglioramenti','review');return}
 if(s.t==='if'){const yes=test(c,s.cond);return list(c,yes?s.then:s.else)}
@@ -40,9 +44,9 @@ if(++c.depth>5)throw new Error('le automazioni si richiamano tra loro.');await l
 if(s.t==='plugin'){c.plugin=s.id;const ok=await runPlugin(s.id,s.command);c.plugin=null;if(!ok){c.errors.push('plugin non riuscito');say(c,'il comando “'+s.command+'” non è riuscito (plugin assente, disattivato o in errore)')}else say(c,'eseguito il comando “'+s.command+'”');return}
 if(s.t==='stop'){say(c,'fermata dal blocco “Ferma qui”');throw new Stop()}}
 async function list(c,steps){for(const s of steps||[])await step(c,s)}
-async function runAuto(a,n=S.active){if(a.ext&&!n.endsWith(a.ext))return false;
+async function runAuto(a,n=S.active,{auto=false}={}){if(a.ext&&!n.endsWith(a.ext))return false;
 if(running.has(a))return false;
-const c={name:a.name,file:n,errors:[],vars:{},lines:[],count:0,ai:0,depth:0,cancel:false,plugin:null};let status;
+const c={auto,name:a.name,file:n,errors:[],vars:{},lines:[],count:0,ai:0,depth:0,cancel:false,plugin:null};let status;
 running.set(a,c);side();emit('automation:started',a.name);say(c,'avviata'+(n?' su '+n:''));
 try{await list(c,a.steps);status=c.errors.length?'con errori':'completata'}
 catch(e){if(e instanceof Stop)status=c.cancel?'fermata':'completata';else{status='interrotta';say(c,e.message)}}
@@ -50,6 +54,6 @@ finally{running.delete(a)}
 say(c,status);S.runs.unshift({name:a.name,t:Date.now(),status,lines:c.lines});S.runs.length=Math.min(S.runs.length,20);persist();
 emit('automation:completed',a.name+(status==='completata'?'':' ('+status+')'));side();return true}
 function stopAuto(a){const c=running.get(a);if(!c)return;c.cancel=true;cancel();if(c.plugin)stopPlugin(c.plugin)}
-const fire=async(t,n)=>{for(const a of S.autos)if(a.on&&a.trigger===t)await runAuto(a,n)};
+const fire=async(t,n)=>{for(const a of S.autos)if(a.on&&a.trigger===t)await runAuto(a,n,{auto:true})};
 
 export {runAuto,stopAuto,isRunning,fire,autoRunning};

@@ -11,4 +11,12 @@ if(!Object.hasOwn(files,n)){missing.add(from+': non trovo il file “'+spec+'”
 function add(n){const key='lime:'+n;used.add(n);if(key in map)return map[key];map[key]='';
 return map[key]=n.endsWith('.json')?url(files[n],'application/json'):url(rewrite(files[n],n))}
 return{map,used,missing,rewrite,add}}
-export {isModule,resolve,url,linker};
+// Un .js che non tocca la pagina può girare in un Worker, che si può sempre chiudere.
+const PAGE=/(?<![.\w$])(document|window|alert|prompt|confirm|localStorage|sessionStorage|location|history|screen|parent|top|frames|Image|Audio|DOMParser|HTMLElement|customElements|requestAnimationFrame|getComputedStyle|matchMedia|innerWidth|innerHeight)\b/;
+const usesPage=code=>PAGE.test(code.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/g,' '));
+// Nei Worker non c'è la import map: ogni import diventa direttamente l'indirizzo del file. Con gli import circolari non si può.
+function bundleUrl(files,n,seen=new Set()){if(seen.has(n))return null;seen.add(n);let ok=true;
+if(n.endsWith('.json'))return url(files[n],'application/json');
+const code=files[n].replace(IMPORTS,(all,head,q,spec)=>{if(!head)return all;const f=resolve(n,spec),to=Object.hasOwn(files,f)?bundleUrl(files,f,new Set(seen)):null;if(!to){ok=false;return all}return head+q+to+q});
+return ok?url(code):null}
+export {isModule,resolve,url,linker,usesPage,bundleUrl};
