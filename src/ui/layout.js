@@ -9,8 +9,12 @@ if(seen&&now!==seen&&S.set.noBot){S.set.noBot=false;persist()}seen=now;
 const HELP={Console:'Messaggi dei programmi avviati',Terminale:'Comandi scritti',Problemi:'Errori trovati',Anteprima:'La pagina in esecuzione','Attività AI':'Richieste e proposte dell’AI'};
 const fold=el('button',S.set.noBot?'▴':'▾',()=>{S.set.noBot=!S.set.noBot;persist();bottom()},'fold');fold.ariaLabel=S.set.noBot?'Apri il pannello':'Chiudi il pannello';fold.title=fold.ariaLabel;
 $('bot').classList.toggle('closed',!!S.set.noBot);
-$('btabs').replaceChildren(...['Console','Terminale','Problemi','Anteprima','Attività AI'].map(t=>el('button',t,()=>{ui.tab=t;S.set.noBot=false;persist();bottom()},t===ui.tab?'on':'')),fold);
-for(const b of $('btabs').children)b.title||=HELP[b.textContent]||'';
+// Le schede scorrono in un loro spazio: la freccia non ne copre nessuna.
+let list=$('blist');if(!list){list=el('div','');list.id='blist';$('btabs').replaceChildren(list)}
+list.replaceChildren(...['Console','Terminale','Problemi','Anteprima','Attività AI'].map(t=>el('button',t,()=>{ui.tab=t;S.set.noBot=false;persist();bottom()},t===ui.tab?'on':'')));
+$('btabs').replaceChildren(list,fold);
+for(const b of list.children)b.title||=HELP[b.textContent]||'';
+const on=list.querySelector('.on'),a=on.getBoundingClientRect(),z=list.getBoundingClientRect();if(a.width&&a.left<z.left)list.scrollLeft-=z.left-a.left;else if(a.width&&a.right>z.right)list.scrollLeft+=a.right-z.right;
 let host=$('prev');if(!host){host=el('div','');host.id='prev';host.style.cssText='height:160px;flex:none';$('bot').append(host)}
 if(out.frame&&out.frame.parentNode!==host)host.replaceChildren(out.frame);
 host.style.cssText=ui.tab==='Anteprima'?'flex:3':'height:0;overflow:hidden';

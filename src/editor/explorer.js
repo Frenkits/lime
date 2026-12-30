@@ -12,7 +12,8 @@ import {drawGit,refresh} from '../git/git-view.js';
 import {drawPlugins} from '../plugins/plugin-view.js';
 import {drawArchSide} from '../architecture/view.js';
 import {closeDrawer,tip} from '../ui/shell.js';
-let query='';
+let query='',typing=0;
+const SHOWN=200;
 function showRuns(){const box=el('div','');box.style.cssText='max-height:60vh;overflow:auto';
 for(const r of S.runs){const d=el('details','');d.append(el('summary',new Date(r.t).toLocaleString('it')+' · '+r.name+' · '+r.status),...r.lines.map(l=>el('pre',l)));box.append(d)}
 if(!S.runs.length)box.append(el('p','Ancora nessuna esecuzione.'));modal(el('p','Registro esecuzioni'),box,el('button','Chiudi',close))}
@@ -21,7 +22,11 @@ function drawSide(){$('views').replaceChildren(...NAV.flatMap(([group,items])=>[
 const p=$('side');p.replaceChildren();
 if(ui.view==='Git')drawGit(p);if(ui.view==='Architecture Map')drawArchSide(p);if(ui.view==='Plugin')drawPlugins(p);
 if(ui.view==='Explorer'){Object.keys(S.files).sort().forEach(n=>p.append(row(el('button',n,()=>openFile(n)),Object.assign(el('button','✎',()=>renameFile(n)),{title:'Rinomina',ariaLabel:'Rinomina '+n}),el('button','×',()=>confirmBox('Eliminare '+n+'?',()=>{snapshot('Prima di eliminare '+n);delete S.files[n];S.open=S.open.filter(x=>x!==n);if(S.active===n)S.active=S.open[0]||'';render()})))));p.append(el('button','Nuovo file',newFile,'p'))}
-if(ui.view==='Cerca'){const i=el('input',''),r=el('div','');i.placeholder='Cerca nel progetto';i.value=query;const go=()=>{query=i.value;emit('search:changed',query);r.replaceChildren();if(query)for(const[n,t]of Object.entries(S.files))t.split('\n').forEach((l,k)=>{if(l.toLowerCase().includes(query.toLowerCase()))r.append(el('button',`${n}:${k+1} ${l.trim()}`,()=>{openFile(n);reveal(k+1,1,l.length)}))})};i.oninput=go;go();p.append(i,r)}
+if(ui.view==='Cerca'){const i=el('input',''),r=el('div','');i.placeholder='Cerca nel progetto';i.value=query;const go=()=>{query=i.value;emit('search:changed',query);r.replaceChildren();const q=query.toLowerCase();if(!q)return;let total=0;
+for(const[n,t]of Object.entries(S.files))t.split('\n').forEach((l,k)=>{if(!l.toLowerCase().includes(q))return;if(++total<=SHOWN)r.append(el('button',`${n}:${k+1} ${l.trim().slice(0,200)}`,()=>{openFile(n);reveal(k+1,1,l.length)}))});
+if(!total)r.append(el('small','Nessun risultato.'));else if(total>SHOWN)r.prepend(el('small',SHOWN+' di '+total.toLocaleString('it-IT',{useGrouping:'always'})+' risultati: scrivi di più per restringere.'))};
+// Si cerca un attimo dopo l'ultimo tasto.
+i.oninput=()=>{clearTimeout(typing);typing=setTimeout(go,200)};go();p.append(i,r)}
 if(ui.view==='Automazioni'){S.autos.forEach((a,i)=>{const box=el('div','',null,'card');box.append(el('b',a.name),el('small',TRIG[a.trigger]+', '+(a.ext||'tutti i file')+': '+describe(a.steps)),
 row(el('button',a.on?'Attiva':'In pausa',()=>{a.on=!a.on;render()},a.on?'on':''),isRunning(a)?el('button','Ferma',()=>stopAuto(a),'p'):el('button','Avvia',async()=>{if(a.ext&&!S.active.endsWith(a.ext))return emit('notice','Apri un file '+a.ext+' per avviare “'+a.name+'”.');ui.tab='Console';emit('panel');await runAuto(a)})),
 row(el('button','Modifica',()=>editAuto(i)),el('button','×',()=>confirmBox('Eliminare '+a.name+'?',()=>{S.autos.splice(i,1);render()}))));p.append(box)});

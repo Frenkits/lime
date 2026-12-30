@@ -4,7 +4,8 @@ from playwright.sync_api import sync_playwright
 build=lambda:subprocess.run(['node','build.mjs'],check=True,capture_output=True)
 build();original=open('src/styles.css').read()
 srv=subprocess.Popen(['python3','-m','http.server','8765','-d','dist'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);time.sleep(1)
-ok=lambda n,v:print(n,bool(v))
+def ok(n,v):
+    print(n,bool(v),flush=True);assert v,n
 try:
   with sync_playwright() as p:
     b=p.chromium.launch();c=b.new_context(accept_downloads=True);g=c.new_page();E=[]

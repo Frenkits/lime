@@ -13,6 +13,7 @@ concurrency:
 jobs:
   pubblica:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
@@ -21,8 +22,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
       - run: npm ci
+      - run: pip install playwright==1.63.0 pillow
+      - run: playwright install --with-deps chromium
       - run: npm run build
+      # Se un solo test fallisce ci si ferma qui: online resta la versione di prima.
+      - run: npm test
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

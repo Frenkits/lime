@@ -122,6 +122,9 @@ Nella barra laterale, **Architecture Map** analizza i file del progetto e li dis
 - La barra ha i comandi più usati e quattro menu: **Vista** (Reset, vicinato, disposizione, colori), **Analisi** (salute, problemi, impatto, confronto, aggiornamento), **AI** (azioni pronte) ed **Esporta**.
 - Rotella o due dita per lo zoom, trascina lo sfondo o i nodi, mini-mappa, **Adatta**, **Reset**. Da tastiera: frecce, `+`, `-`, `0`.
 - **Mini-mappa del codice** (nell'editor completo): accesa di serie, **⤢** cambia grandezza e **×** la nasconde; LIME ricorda la scelta. Segna errori (rosso), avvisi (arancione), selezione (bianco), risultati di **Cerca** (viola) e, sul bordo, le righe nuove (verde) e cambiate (azzurro) rispetto all'ultimo commit. In **Stile** scegli lettere o blocchetti. Se la finestra è stretta si nasconde da sola.
+- **Cerca** mostra i primi 200 risultati e dice quanti sono in tutto.
+- **I tuoi dati:** LIME chiede al browser di conservarli e, se non salvi una copia di tutto da 14 giorni, te lo ricorda.
+- **Pubblicazione:** GitHub esegue tutti i test (circa 10 minuti) e pubblica solo se passano.
 - **Mini-mappa di Architecture Map:** clic o trascinamento per spostarti, rotella per lo zoom. Mostra la selezione (anello bianco), i risultati della ricerca (arancione), i cicli (rosso) e segue **Colora per**. **⤢** cambia grandezza (piccola, media, grande), **×** la nasconde; LIME ricorda la scelta.
 - **◀ ▶** (o `Alt`+frecce) tornano alle selezioni precedenti; in alto compare il percorso dell’elemento scelto.
 - **Maiusc + clic** su due elementi, oppure **Percorso da qui verso…**, mostra il percorso che li unisce.

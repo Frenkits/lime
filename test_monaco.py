@@ -16,6 +16,8 @@ try:
     ok('modifica salvata',g.evaluate("JSON.parse(localStorage.lime).files['main.js'].includes('somme')"))
     g.wait_for_selector('#mon .squiggly-error',timeout=20000);g.click('#btabs >> text=Problemi');ok('errore in tempo reale',g.locator('#out >> text=somme').count())
     g.click('#mon .view-lines');g.keyboard.press('Control+s');ok('ctrl+s',g.evaluate("JSON.parse(localStorage.lime).activity.some(a=>a.e==='file:saved')"))
+    # Il Guardiano, dopo il salvataggio di un file con un errore, chiede prima di usare l'AI: si risponde di no.
+    g.locator('dialog button:has-text("No, non ora")').click();ok('il Guardiano chiede prima di usare l’AI',1)
     g.keyboard.press('Control+k');ok('ctrl+k apre palette',g.locator('dialog[open] input').count());g.keyboard.press('Escape')
     g.click('#tabs >> text=index.html');g.wait_for_selector('#mon .view-lines:has-text("LIME")');ok('cambio scheda',1)
     g.click('#tabs >> text=main.js');g.wait_for_selector('#mon .view-lines:has-text("somme")');ok('ritorno',1)

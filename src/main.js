@@ -18,6 +18,7 @@ import {showAi,startAiUi} from './ui/ai-settings.js';
 import {addProvider,testProvider,find} from './ai/core/provider-manager.js';
 import {appMenu} from './ui/app-menu.js';
 import {saveAll} from './storage/backup.js';
+import {startKeep} from './storage/keep.js';
 import {toggleSide,startShell} from './ui/shell.js';
 import {startPwa} from './core/pwa.js';
 import {startMonaco,action} from './editor/monaco.js';
@@ -57,6 +58,6 @@ for(const[n,id,k]of[['Trova','actions.find','Ctrl+F'],['Sostituisci','editor.act
 startMonaco({save,palette});
 window.claude?.use('sample').then(async s=>{if(!s)return;setSample(s);await testProvider((find('page')||addProvider('page')).id)});
 register('AI','AI Providers',()=>showAi(true,'Provider'));register('AI','Modelli locali',()=>showAi(true,'Modelli locali'));register('AI','Agenti e routing',()=>showAi(true,'Agenti e routing'));register('AI','Consumi',()=>showAi(true,'Consumi'));
-startPwa();
+startPwa();startKeep();
 
 export {theme};

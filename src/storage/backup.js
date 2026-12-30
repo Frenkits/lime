@@ -21,7 +21,7 @@ const plugins=Object.values(S.plugins||{}).map(p=>({code:p.code,data:p.data}));
 return{backup:{limeBackup:1,date:new Date().toISOString(),projects,plugins},missing,secrets:[...secrets]}}
 async function saveAll(){emit('notice','Preparo la copia di tutto…');
 try{const{backup,missing,secrets}=await collect();
-const go=()=>{close();download('lime-copia-'+backup.date.slice(0,10)+'.json',JSON.stringify(backup));
+const go=()=>{close();download('lime-copia-'+backup.date.slice(0,10)+'.json',JSON.stringify(backup));S.backupAt=Date.now();persist();
 emit('notice','Copia salvata: '+backup.projects.length+' progetti'+(missing.length?'. NON inclusi: '+missing.join(', '):'')+'. Controlla la cartella dei download.')};
 // I tuoi file si copiano così come sono: se dentro c'è una chiave, devi saperlo prima.
 if(secrets.length)modal(el('p','In questi file sembra esserci una chiave o un token scritto a mano:'),el('pre',secrets.join('\n')),el('small','La copia contiene i tuoi file così come sono. Toglila dai file, oppure conserva la copia al sicuro.'),row(el('button','Annulla',close),el('button','Salva comunque',go,'p')));else go()}

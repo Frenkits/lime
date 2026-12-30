@@ -7,7 +7,7 @@ import {on,side} from '../core/event-bus.js';
 import {diff} from '../ai/diff-manager.js';
 import {headFiles} from '../git/repo.js';
 const SIZES={s:{maxColumn:60,scale:1},m:{maxColumn:100,scale:1},l:{maxColumn:90,scale:2}},NAMES={s:'piccola',m:'media',l:'grande'};
-const NARROW=560,COLORS={added:'#80D923',changed:'#5fd4ff',search:'#d59bff'};
+const MANY=50,NARROW=560,COLORS={added:'#80D923',changed:'#5fd4ff',search:'#d59bff'};
 let monaco=null,editor=null,bar=null,sizeB=null,hideB=null,marks=null,found=null,issues=null,narrow=false,query='',head=null,timer=0,seq=0;
 const size=()=>SIZES[S.set.miniSize]?S.set.miniSize:'m';
 // Accesa di serie: resta spenta solo se l'hai spenta tu.
@@ -34,7 +34,9 @@ async function paint(){const n=++seq,model=editor.getModel();
 if(!model||!wanted()||narrow){clear();return}
 issues.set(problems(model));
 const q=ui.view==='Cerca'?query.toLowerCase():'';
-found.set(q?model.getLinesContent().flatMap((t,i)=>t.toLowerCase().includes(q)?[mark(i+1,COLORS.search,monaco.editor.MinimapPosition.Inline)]:[]):[]);
+// Con molti risultati, righe colorate per intero coprirebbero il codice: resta solo la striscia sul bordo.
+const hits=q?model.getLinesContent().flatMap((t,i)=>t.toLowerCase().includes(q)?[i+1]:[]):[],many=hits.length>MANY||hits.length>Math.max(8,model.getLineCount()*.3),where=monaco.editor.MinimapPosition[many?'Gutter':'Inline'];
+found.set(hits.map(l=>mark(l,COLORS.search,where)));
 if(!S.git)return marks.clear();
 const id=S.project.id,name=S.active;
 try{if(head?.id!==id){const files=await headFiles(id);head={id,files}}}catch{head=null;return marks.clear()}
