@@ -29,14 +29,14 @@ if(agent&&!agent.write&&changed.length){say(agent.name+' non ha il permesso di m
 // Un agente non può sovrascrivere file che non ha letto.
 changed=changed.filter(f=>!(f.name in files)||f.name in seen||(say('Ignorata la modifica a '+f.name+': l’agente non aveva accesso al file.'),false));
 changed.forEach(f=>files[f.name]=f.content);return{note:String(r.note||''),to}}
-async function ai(goal,{task=taskOf(goal),agents,data,label=goal}={}){ui.tab='Attività AI';bottom();if(busy)return say('C’è già una richiesta in corso: “'+current+'”. Attendi o annullala.');
+async function ai(goal,{task=taskOf(goal),agents,data,label=goal}={}){ui.tab='Attività AI';bottom();if(busy){const error='C’è già una richiesta in corso: “'+current+'”. Attendi o annullala.';say(error);return{error}}
 busy=true;current=label;started=Date.now();abort=new AbortController();const clock=setInterval(paintLive,1000);emit('ai:started',goal);say('Richiesta: '+label);bottom();
-const base={...S.files},files={...S.files},notes=[],used=[];
+const base={...S.files},files={...S.files},notes=[],used=[];let result={};
 try{const chain=agents?.length?agents.map(id=>agentFor(task,id)):[agentFor(task)];
 for(const a of chain){const r=await step(goal,a,a?.task||task,files,notes,data);notes.push((a?.name||'AI')+': '+r.note);used.push(r.to.model)}
 const changed=Object.keys(files).filter(n=>files[n]!==base[n]).map(name=>({name,content:files[name]}));
-const text=notes.join('\n\n');if(changed.length)proposal={note:text+'\n\nModelli: '+[...new Set(used)].join(', '),files:changed,base};else say(text);emit('ai:completed',goal)}
-catch(e){emit('ai:error',goal);say('Richiesta non riuscita: '+e.message)}clearInterval(clock);busy=false;abort=null;live='';persist();bottom()}
+const text=notes.join('\n\n');if(changed.length)proposal={note:text+'\n\nModelli: '+[...new Set(used)].join(', '),files:changed,base};else say(text);result={text,proposal:changed.length>0};emit('ai:completed',goal)}
+catch(e){result={error:e.message};emit('ai:error',goal);say('Richiesta non riuscita: '+e.message)}clearInterval(clock);busy=false;abort=null;live='';persist();bottom();return result}
 on('panel:extra',o=>{if(ui.tab!=='Attività AI')return;
 if(busy){const p=el('pre',status());p.id='live';o.append(p,el('button','Annulla richiesta',cancel))}
 if(!proposal)return;o.append(el('pre',proposal.note));for(const f of proposal.files){o.append(el('b',f.name));diff(S.files[f.name]||'',f.content).forEach(([s,l])=>o.append(el('pre',s+' '+l,null,s==='+'?'add':s==='-'?'del':'')))}

@@ -3,10 +3,12 @@ import {parseJS} from './javascript.js';
 import {parseHTML} from './html.js';
 import {parseCSS} from './css.js';
 import {parseJSON} from './json.js';
+import {parseVue} from './vue.js';
 export const LANGUAGES={
 JavaScript:{ext:['js','mjs','cjs','jsx'],parse:parseJS},
 TypeScript:{ext:['ts','tsx','mts','cts'],parse:parseJS},
 HTML:{ext:['html','htm'],parse:parseHTML},
+Vue:{ext:['vue'],parse:parseVue},
 CSS:{ext:['css'],parse:parseCSS},
 JSON:{ext:['json'],parse:parseJSON}};
 export const extOf=n=>n.slice(n.lastIndexOf('.')+1).toLowerCase();

@@ -21,9 +21,15 @@ out.module||=module;
 const L=n=>n.loc.start.line+offset,byId=new Map();
 function addSymbol(kind,name,node,parent,fn){let id=parent?parent.id+'.'+name:name;if(byId.has(id))id+='@'+L(node);
 const s={id,kind,name,parent:parent?.id||null,line:L(node),endLine:node.loc.end.line+offset,params:(fn?.params||[]).map(p=>paramText(p,code)),unknown:[]};
+if(isFn(fn)||/Method$/.test(fn?.type||'')){s.cx=1;const fp=fingerprint(fn);if(fp)s.fp=fp;if(kind==='function'&&/^use[A-Z0-9]/.test(name))s.hook=true}
 byId.set(id,s);out.symbols.push(s);return s}
 const found=new Map(); // nodo AST → simbolo
-const addImport=(spec,node,kind,names=[])=>out.imports.push({spec,line:L(node),kind,names});
+let cond=0,inside=0; // dentro un ramo condizionale / dentro una funzione
+const addImport=(spec,node,kind,names=[],extra)=>out.imports.push({spec,line:L(node),kind,names,...(cond?{conditional:true}:0),...(kind==='dynamic'||kind==='require'&&inside?{lazy:true}:0),...extra});
+// Impronta del corpo senza commenti e spazi: due funzioni con la stessa impronta sono copie.
+function fingerprint(fn){const b=fn.body;if(!b||b.loc.end.line-b.loc.start.line<5)return;let text='',at=b.start;
+for(const c of ast.comments||[])if(c.start>=at&&c.end<=b.end){text+=code.slice(at,c.start);at=c.end}text=(text+code.slice(at,b.end)).replace(/\s+/g,'');
+if(text.length<80)return;let h=0x811c9dc5,g=0;for(let i=0;i<text.length;i++){h=Math.imul(h^text.charCodeAt(i),16777619);g=Math.imul(g+text.charCodeAt(i),31)|0}return(h>>>0).toString(36)+(g>>>0).toString(36)+text.length}
 // Dichiarazioni di un blocco, prima di visitarlo (le funzioni si possono usare prima di definirle).
 function declare(body,scope,owner){for(let st of body){let exported=false;
 if(st.type==='ExportNamedDeclaration'||st.type==='ExportDefaultDeclaration'){exported=st.type;st=st.declaration;if(!st)continue}
@@ -36,6 +42,8 @@ if(spec!==null){const names=d.id.type==='Identifier'?[{local:d.id.name,imported:
 for(const n of names)scope.set(n.local,{imp:spec,name:n.imported});found.set(d,{names,spec});continue}
 if(d.id.type==='Identifier'&&(isFn(d.init)||d.init?.type==='ClassExpression')){const s=addSymbol(d.init.type==='ClassExpression'?'class':'function',d.id.name,d,owner,d.init);found.set(d.init,s);scope.set(d.id.name,{sym:s.id})}
 else for(const n of patternNames(d.id))scope.set(n,{local:true})}}
+else if(st.type==='TSInterfaceDeclaration'){const s=addSymbol('interface',st.id.name,st,owner);found.set(st,s);scope.set(st.id.name,{sym:s.id})}
+else if(st.type==='TSModuleDeclaration'&&st.id?.type==='Identifier'&&!st.declare){const s=addSymbol('namespace',st.id.name,st,owner);found.set(st,s);scope.set(st.id.name,{sym:s.id})}
 else if(st.id?.type==='Identifier')scope.set(st.id.name,{local:true})}}
 const lookup=(name,scopes)=>{for(let i=scopes.length-1;i>=0;i--){const v=scopes[i].get(name);if(v)return v}return null};
 const unknown=(owner,text)=>{const u=owner?owner.unknown:out.unknown;if(u.length<30&&!u.includes(text))u.push(text)};
@@ -55,8 +63,19 @@ if(!b)return; // API del linguaggio o del browser: console.log, Math.max…
 return unknown(owner,name+'.'+prop+'()')}
 return}
 if(callee.type!=='Import'&&callee.type!=='Super'&&!isFn(callee))unknown(owner,'chiamata indiretta')}
-function visit(n,ctx){if(!n)return;const t=n.type;
-if(t.startsWith('TS')){if(t==='TSModuleDeclaration')visit(n.body,ctx);else if(t==='TSEnumDeclaration')return;else if(n.expression)visit(n.expression,ctx);return}
+// Nome di un tipo (A oppure spazio.A): collegamento solo se si sa da dove viene.
+function typeRef(x,type,ctx,from){const e=x.expression||x.typeName,name=e&&idName(e);if(!name)return;const b=lookup(name,ctx.scopes);if(b?.sym)ref(from,L(x),type,{sym:b.sym});else if(b?.imp!==undefined&&b.name!=='*')ref(from,L(x),type,{imp:b.imp,name:b.name})}
+const guarded=(x,ctx)=>{if(!x)return;cond++;visit(x,ctx);cond--};
+function visit(n,ctx){if(!n)return;const t=n.type,me=ctx.owner;
+if(me?.cx&&(/^(IfStatement|ForStatement|ForInStatement|ForOfStatement|WhileStatement|DoWhileStatement|CatchClause|ConditionalExpression|LogicalExpression)$/.test(t)||t==='SwitchCase'&&n.test))me.cx++;
+if(t==='IfStatement'){visit(n.test,ctx);guarded(n.consequent,ctx);guarded(n.alternate,ctx);return}
+if(t==='ConditionalExpression'){visit(n.test,ctx);guarded(n.consequent,ctx);guarded(n.alternate,ctx);return}
+if(t==='LogicalExpression'){visit(n.left,ctx);guarded(n.right,ctx);return}
+if(t==='SwitchCase'){visit(n.test,ctx);cond++;n.consequent.forEach(x=>visit(x,ctx));cond--;return}
+if(t==='TryStatement'){guarded(n.block,ctx);visit(n.handler,ctx);visit(n.finalizer,ctx);return}
+if(t==='TSInterfaceDeclaration'){const s=found.get(n);for(const x of n.extends||[])typeRef(x,'extends',ctx,s||me);return}
+if(t==='TSModuleDeclaration'){const s=found.get(n);if(n.body?.body){const scope=new Map();declare(n.body.body,scope,s||me);const inner={...ctx,scopes:[...ctx.scopes,scope],owner:s||me,depth:ctx.depth+1};n.body.body.forEach(x=>visit(x,inner))}return}
+if(t.startsWith('TS')){if(t!=='TSEnumDeclaration'&&n.expression)visit(n.expression,ctx);return}
 if(t==='ImportDeclaration')return;
 if(t==='ExportAllDeclaration'){out.exports.push({name:'*',line:L(n),from:n.source.value});addImport(n.source.value,n,'reexport');return}
 if(t==='ExportNamedDeclaration'){if(n.source){const names=n.specifiers.map(s=>({local:idName(s.local)||'*',imported:idName(s.local)||'*'}));addImport(n.source.value,n,'reexport',names);
@@ -75,10 +94,11 @@ visit(init,ctx);return}
 if(isFn(n)||t==='ObjectMethod'||t==='ClassMethod'||t==='ClassPrivateMethod'){let s=found.get(n);
 if(n.computed)visit(n.key,ctx);
 const scope=new Map();for(const p of n.params)for(const x of patternNames(p))scope.set(x,{local:true});if(n.id&&t==='FunctionExpression')scope.set(n.id.name,s?{sym:s.id}:{local:true});
-const inner={...ctx,scopes:[...ctx.scopes,scope],owner:s||ctx.owner,depth:ctx.depth+1};
+const inner={...ctx,scopes:[...ctx.scopes,scope],owner:s||ctx.owner,depth:ctx.depth+1},outer=cond;cond=0;inside++;
 n.params.forEach(p=>p.type==='AssignmentPattern'&&visit(p.right,inner));
-if(n.body.type==='BlockStatement'){declare(n.body.body,scope,s||ctx.owner);n.body.body.forEach(x=>visit(x,inner))}else visit(n.body,inner);return}
+if(n.body.type==='BlockStatement'){declare(n.body.body,scope,s||ctx.owner);n.body.body.forEach(x=>visit(x,inner))}else visit(n.body,inner);inside--;cond=outer;return}
 if(t==='ClassDeclaration'||t==='ClassExpression'){const s=found.get(n);
+for(const x of n.implements||[])typeRef(x,'implements',ctx,s||ctx.owner);
 if(n.superClass){const base=idName(n.superClass)||idName(n.superClass.property);if(s)s.base=base;
 if(n.superClass.type==='Identifier')call(n.superClass,'extends',{...ctx,owner:s||ctx.owner});else if(n.superClass.object&&idName(n.superClass.object)){const b=lookup(n.superClass.object.name,ctx.scopes);if(b?.imp!==undefined)ref(s,L(n),'extends',{imp:b.imp,name:base})}
 if(s&&/^(HTMLElement|Component|PureComponent|LitElement)$/.test(base||''))s.component=true}
@@ -87,7 +107,12 @@ members.forEach(m=>m&&visit(m,{...ctx,owner:s||ctx.owner,cls:s||ctx.cls,depth:ct
 if(t==='BlockStatement'||t==='StaticBlock'){const scope=new Map();declare(n.body,scope,ctx.owner);const inner={...ctx,scopes:[...ctx.scopes,scope],depth:ctx.depth+1};n.body.forEach(x=>visit(x,inner));return}
 if(t==='CatchClause'||t==='ForStatement'||t==='ForInStatement'||t==='ForOfStatement'){const scope=new Map();for(const x of patternNames(n.param))scope.set(x,{local:true});const d=n.init||n.left;if(d?.type==='VariableDeclaration')d.declarations.forEach(v=>patternNames(v.id).forEach(x=>scope.set(x,{local:true})));
 const inner={...ctx,scopes:[...ctx.scopes,scope]};kids(n).forEach(x=>visit(x,inner));return}
-if(t==='ImportExpression'||t==='CallExpression'&&n.callee.type==='Import'){const spec=literal(n.source||n.arguments[0]);addImport(spec,n,'dynamic');return}
+// entryPoints di una build (esbuild, rollup…): i file indicati partono da qui.
+if(t==='ObjectProperty'&&(n.key.name||n.key.value)==='entryPoints'){const v=n.value,list=v.type==='ArrayExpression'?v.elements:v.type==='ObjectExpression'?v.properties.map(p=>p.value):[v];for(const x of list){const s=x&&literal(x);if(s&&!/^node_modules/.test(s))(out.builds??=[]).push(s)}}
+if(t==='ImportExpression'||t==='CallExpression'&&n.callee.type==='Import'){const x=n.source||n.arguments[0],spec=literal(x);
+// import(`./pagine/${nome}.js`): si conoscono l'inizio e la fine del percorso.
+let pattern;if(spec===null){if(x?.type==='TemplateLiteral')pattern=[x.quasis[0].value.cooked,x.quasis.at(-1).value.cooked];else if(x?.type==='BinaryExpression'&&x.operator==='+'){let l=x;while(l.type==='BinaryExpression')l=l.left;pattern=[literal(l)||'',literal(x.right)||'']}visit(x,ctx)}
+addImport(spec,n,'dynamic',[],pattern?{pattern}:0);return}
 if(t==='CallExpression'||t==='OptionalCallExpression'||t==='NewExpression'){const c=n.callee,name=idName(c),args=n.arguments;
 if(name==='require'&&!lookup(name,ctx.scopes)){addImport(literal(args[0]),n,'require');return}
 if(t==='NewExpression'&&(name==='Worker'||name==='SharedWorker')&&literal(args[0]))addImport(literal(args[0]),n,'asset');

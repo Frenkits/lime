@@ -1,7 +1,9 @@
 // ArchitectureGraph: dai dati dei file ai nodi e collegamenti. Nessuna grafica qui.
-// certainty: 'verified' (dimostrato dal codice), 'potential' (probabile), 'unknown' (non determinabile).
+// certainty: 'verified' (certa, dimostrata dal codice), 'potential' (probabile), 'dynamic' (decisa in esecuzione), 'unknown' (non determinabile).
+import {addMetrics} from './metrics.js';
+export const RANK={verified:3,potential:2,dynamic:1,unknown:0};
 import {extOf} from './parsers/index.js';
-const TRY=['js','ts','jsx','tsx','mjs','cjs','json','mts','cts','css'];
+const TRY=['js','ts','jsx','tsx','mjs','cjs','json','mts','cts','vue','css'];
 const BUILTIN=new Set('assert buffer child_process cluster crypto dgram dns events fs http http2 https net os path perf_hooks process querystring readline stream string_decoder timers tls tty url util v8 vm worker_threads zlib'.split(' '));
 const dirOf=p=>p.includes('/')?p.slice(0,p.lastIndexOf('/')):'';
 function join(dir,rel){const out=dir?dir.split('/'):[];for(const x of rel.split('/')){if(x==='..'){if(!out.length)return null;out.pop()}else if(x&&x!=='.')out.push(x)}return out.join('/')}
@@ -26,19 +28,21 @@ return groups.map(g=>{const inside=new Set(g),first=[...g].sort()[0],prev=new Ma
 while(queue.length){const v=queue.shift();for(const w of next.get(v)){if(!inside.has(w))continue;if(w===first){const path=[v];while(path[0]!==first)path.unshift(prev.get(path[0]));return{files:g.sort(),path:[...path,first]}}if(!prev.has(w)){prev.set(w,v);queue.push(w)}}}
 return{files:g,path:g}})}
 
-export function buildGraph(analyses,{excluded=[]}={}){
+export function buildGraph(analyses,{excluded=[],locks=[]}={}){
 const data=new Map(analyses.map(a=>[a.path,a])),files=new Set([...data.keys(),...excluded]);
 const nodes=new Map(),edges=new Map();
 const node=n=>(nodes.has(n.id)||nodes.set(n.id,n),nodes.get(n.id));
-const edge=(from,to,type,certainty='verified',line,name)=>{const k=from+'\n'+to+'\n'+type;let e=edges.get(k);
-if(!e)edges.set(k,e={from,to,type,certainty,lines:[],names:[]});else if(certainty==='verified')e.certainty=certainty;
+const edge=(from,to,type,certainty='verified',line,name,flags={})=>{const k=from+'\n'+to+'\n'+type;let e=edges.get(k);
+if(!e)edges.set(k,e={from,to,type,certainty,lines:[],names:[],...flags});else{if(RANK[certainty]>RANK[e.certainty])e.certainty=certainty;
+// lazy, condizionale e solo-tipo valgono se lo sono tutte le occorrenze.
+for(const f of['lazy','conditional','typeOnly'])if(e[f]&&!flags[f])delete e[f]}
 if(line&&e.lines.length<20&&!e.lines.includes(line))e.lines.push(line);if(name&&!e.names.includes(name))e.names.push(name)};
 const folder=path=>{if(!path)return null;const id='dir:'+path;if(!nodes.has(id)){node({id,type:'folder',name:path.split('/').pop(),path});const up=folder(dirOf(path));if(up)edge(up,id,'contains')}return id};
 const symId=(path,s)=>'sym:'+path+'#'+s;
 for(const a of data.values()){const id='file:'+a.path;
-node({id,type:'file',name:a.path.split('/').pop(),path:a.path,lang:a.lang,size:a.size,lines:a.lines,skip:a.skip,errors:a.errors.length?a.errors:undefined,unknown:a.unknown.length?a.unknown:undefined,module:a.module,exports:a.exports.map(x=>x.from?x.name+' da '+x.from:x.name)});
+node({id,type:'file',name:a.path.split('/').pop(),path:a.path,lang:a.lang,size:a.size,lines:a.lines,skip:a.skip,errors:a.errors.length?a.errors:undefined,unknown:a.unknown.length?a.unknown:undefined,module:a.module,hash:a.hash,exports:a.exports.map(x=>x.from?x.name+' da '+x.from:x.name)});
 const dir=folder(dirOf(a.path));if(dir)edge(dir,id,'contains');
-for(const s of a.symbols){node({id:symId(a.path,s.id),type:s.kind,name:s.name,path:a.path,lang:a.lang,line:s.line,endLine:s.endLine,params:s.params,component:s.component,base:s.base,unknown:s.unknown.length?s.unknown:undefined,owner:s.parent?symId(a.path,s.parent):id});
+for(const s of a.symbols){node({id:symId(a.path,s.id),type:s.kind,name:s.name,path:a.path,lang:a.lang,line:s.line,endLine:s.endLine,params:s.params,component:s.component,base:s.base,cx:s.cx,fp:s.fp,hook:s.hook,exported:a.exports.some(x=>x.local===s.id)||undefined,unknown:s.unknown.length?s.unknown:undefined,owner:s.parent?symId(a.path,s.parent):id});
 edge(s.parent?symId(a.path,s.parent):id,symId(a.path,s.id),'defines','verified',s.line)}}
 // Dipendenze dichiarate nei package.json.
 const declared=new Map();
@@ -47,8 +51,14 @@ const external=(name,kind)=>{const d=declared.get(name);return node({id:'ext:'+n
 const missing=(spec,why)=>node({id:'missing:'+spec,type:'unresolved',name:spec,why}).id;
 const targets=new Map(); // file|spec → destinazione
 for(const a of data.values()){const id='file:'+a.path;
-for(const im of a.imports){const spec=im.spec;let to=null,certainty='verified',type=im.kind==='reexport'?'reexport':/^(asset|link|page|fetch)$/.test(im.kind)?'asset':'import';
-if(spec===null){edge(id,missing('import dinamico in '+a.path,'il nome del modulo viene calcolato durante l’esecuzione'),type,'unknown',im.line);continue}
+for(const im of a.imports){const spec=im.spec,flags={};if(im.lazy)flags.lazy=true;if(im.conditional)flags.conditional=true;if(im.kind==='type')flags.typeOnly=true;
+let to=null,certainty='verified',type=im.kind==='reexport'?'reexport':/^(asset|link|page|fetch)$/.test(im.kind)?'asset':'import';
+if(spec===null){const[pre,post]=im.pattern||['',''];
+// Si conosce solo una parte del percorso: i file che corrispondono sono candidati, non certezze.
+if(/^\.{1,2}\//.test(pre)&&pre.length>2){const base=join(dirOf(a.path),pre.slice(0,pre.lastIndexOf('/')+1)),head=(base?base+'/':'')+pre.slice(pre.lastIndexOf('/')+1);
+const hits=base===null?[]:[...data.keys()].filter(p=>p!==a.path&&p.startsWith(head)&&(post?p.endsWith(post):/\.([cm]?[jt]sx?|vue|json)$/.test(p))).slice(0,40);
+if(hits.length){for(const p of hits)edge(id,'file:'+p,'import','dynamic',im.line,null,flags);continue}}
+edge(id,missing('import dinamico in '+a.path,'il nome del modulo viene calcolato durante l’esecuzione'),type,'dynamic',im.line,null,flags);continue}
 if(/^(https?:)?\/\//i.test(spec)){if(im.kind==='fetch'||im.kind==='page')continue;let host=spec;try{host=new URL(spec,'https://x').host}catch{}to=external(host,'indirizzo web')}
 else{const local=im.html||/^(\.|\/)/.test(spec)||/css-import|asset|fetch/.test(im.kind);
 let path=local?resolvePath(files,a.path,spec):null;if(!path&&!local&&files.has(spec))path=spec;
@@ -58,7 +68,7 @@ else if(local){to=missing(spec,'file non presente nel progetto');certainty='unkn
 else if(/^(@\/|~\/|#)/.test(spec)){to=missing(spec,'alias di percorso non risolvibile');certainty='unknown'}
 else{const bare=spec.startsWith('node:')?spec.slice(5):spec,name=bare.split('/').slice(0,bare.startsWith('@')?2:1).join('/');to=external(name,spec.startsWith('node:')||BUILTIN.has(name)&&!declared.has(name)?'modulo di Node':'pacchetto')}}
 targets.set(a.path+'\n'+spec,to);
-if(!(im.kind==='page')||to!==id){edge(id,to,type,certainty,im.line);for(const n of im.names)edge(id,to,type,certainty,0,n.imported)}}
+if(!(im.kind==='page')||to!==id){edge(id,to,type,certainty,im.line,null,flags);for(const n of im.names)edge(id,to,type,certainty,0,n.imported,flags)}}
 for(const x of a.exports)if(x.from){const to=targets.get(a.path+'\n'+x.from);if(to)edge(id,to,'reexport','verified',x.line,x.name)}}
 // Trova il simbolo esportato, seguendo anche le riesportazioni.
 function exported(path,name,seen=new Set()){const a=data.get(path),key=path+'\n'+name;if(!a||seen.has(key))return null;seen.add(key);
@@ -79,13 +89,13 @@ else if(r.imp!==undefined){const file=targets.get(a.path+'\n'+r.imp);if(!file?.s
 let name=exported(file.slice(5),r.name);if(name&&r.member){const m=name+'.'+r.member;name=nodes.has(m)?m:null}to=name;if(!to)continue}
 else if(r.global){const group=together.get(a.path);if(!group)continue;const defs=[...group].filter(p=>data.get(p).globals.includes(r.global));if(defs.length!==1)continue;to=symId(defs[0],r.global);certainty='potential'}
 if(!to||to===from)continue;
-const t=r.type==='extends'?'extends':r.type==='render'?'render':r.type==='use'?'use':'call';
+const t=/^(extends|implements|render|use)$/.test(r.type)?r.type:'call';
 edge(from,to,t,certainty,r.line)}
 // Un "uso" è superfluo se c'è già una chiamata tra gli stessi nodi.
 for(const[k,e]of edges)if(e.type==='use'&&['call','render','extends'].some(t=>edges.has(e.from+'\n'+e.to+'\n'+t)))edges.delete(k);
 
 const list=[...edges.values()],fileNodes=[...nodes.values()].filter(n=>n.type==='file');
-const links=list.filter(e=>(e.type==='import'||e.type==='reexport')&&e.certainty==='verified'&&e.to.startsWith('file:'));
+const links=list.filter(e=>(e.type==='import'||e.type==='reexport')&&e.certainty==='verified'&&!e.typeOnly&&e.to.startsWith('file:'));
 const loops=cycles(fileNodes.map(n=>n.id),links.map(e=>[e.from,e.to]));
 for(const c of loops){const set=new Set(c.files);for(const id of c.files)nodes.get(id).cycle=true;for(const e of links)if(set.has(e.from)&&set.has(e.to))e.cycle=true}
 // Punti di ingresso.
@@ -93,13 +103,14 @@ const entry=(path,certainty,why)=>{const n=nodes.get('file:'+path);if(n&&(!n.ent
 for(const a of data.values()){if(a.lang==='HTML'){const name=a.path.split('/').pop().toLowerCase();if(name==='index.html'||!a.path.includes('/')){entry(a.path,'verified','pagina HTML');for(const s of a.scripts||[]){const p=resolvePath(files,a.path,s.spec);if(p)entry(p,'verified','script caricato da '+a.path)}}}
 for(const e of a.pkg?.entries||[]){const p=resolvePath(files,a.path,e.startsWith('.')?e:'./'+e);if(p)entry(p,'verified','indicato in package.json')}}
 const imported=new Set(list.filter(e=>e.type!=='contains'&&e.type!=='defines'&&e.to.startsWith('file:')).map(e=>e.to));
+for(const a of data.values())for(const s of a.builds||[]){const p=resolvePath(files,a.path,s.startsWith('.')?s:'./'+s)||(files.has(s)?s:null);if(p)entry(p,'probable','punto di ingresso di una build, indicato in '+a.path)}
 for(const n of fileNodes)if(!n.entry&&!imported.has(n.id)&&/^(main|index|app|server)\.[cm]?[jt]sx?$/.test(n.name))entry(n.path,'probable','nome tipico e nessun file lo importa');
 // File mai raggiunti dai punti di ingresso: solo "potenzialmente" inutilizzati.
 const out=new Map();for(const e of list)if(/^(import|reexport|asset)$/.test(e.type))(out.get(e.from)||out.set(e.from,[]).get(e.from)).push(e.to);
 const reach=new Set(fileNodes.filter(n=>n.entry).map(n=>n.id)),queue=[...reach];
 // Le chiamate tra script di una stessa pagina non aggiungono file: lì i file arrivano da <script>.
 while(queue.length)for(const to of out.get(queue.pop())||[])if(!reach.has(to)){reach.add(to);queue.push(to)}
-const unused=reach.size?fileNodes.filter(n=>!reach.has(n.id)&&/^(JavaScript|TypeScript|CSS)$/.test(n.lang)&&!/(^|\/)(tests?|__tests__)\/|\.(test|spec|config|d)\.[^/]+$|(^|\/)(sw|service-worker)\.js$/.test(n.path)).map(n=>n.id):[];
+const unused=reach.size?fileNodes.filter(n=>!reach.has(n.id)&&/^(JavaScript|TypeScript|CSS|Vue)$/.test(n.lang)&&!/(^|\/)(tests?|__tests__)\/|\.(test|spec|config|d)\.[^/]+$|(^|\/)(sw|service-worker)\.js$/.test(n.path)).map(n=>n.id):[];
 for(const id of unused)nodes.get(id).unused=true;
 // Quanto è collegato ogni file.
 const fan=new Map(fileNodes.map(n=>[n.id,{in:new Set(),out:new Set()}]));
@@ -107,7 +118,8 @@ for(const e of list)if(/^(import|reexport|asset)$/.test(e.type)){fan.get(e.from)
 for(const n of fileNodes){const f=fan.get(n.id);n.in=f.in.size;n.out=f.out.size}
 const all=[...nodes.values()],count=t=>all.filter(n=>n.type===t).length;
 const languages={};for(const n of fileNodes)if(n.lang)languages[n.lang]=(languages[n.lang]||0)+1;
-return{nodes:all,edges:list,cycles:loops,unused,
+const graph={nodes:all,edges:list,cycles:loops,unused,
 stats:{files:fileNodes.length,folders:count('folder'),functions:count('function')+count('method'),classes:count('class'),dependencies:count('external'),
 links:list.filter(e=>e.type!=='contains'&&e.type!=='defines').length,cycles:loops.length,languages,unresolved:count('unresolved'),
-unsupported:fileNodes.filter(n=>n.skip).length,errors:fileNodes.filter(n=>n.errors).length,excluded:excluded.length}}}
+unsupported:fileNodes.filter(n=>n.skip).length,errors:fileNodes.filter(n=>n.errors).length,excluded:excluded.length}};
+addMetrics(graph,{data,locks});return graph}

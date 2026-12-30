@@ -103,35 +103,60 @@ Puoi tenere più progetti, ognuno con i **suoi** file, schede aperte, automazion
 
 ## Architecture Map
 
-Nella barra laterale, **Architecture Map** analizza i file del progetto e li disegna come un grafo. Al primo uso premi **Analyze Project**; poi la mappa si aggiorna da sola a ogni modifica.
+Nella barra laterale, **Architecture Map** analizza i file del progetto e li disegna come un grafo. Al primo uso premi **Analyze Project**; poi la mappa si aggiorna da sola a ogni modifica e rilegge solo i file cambiati. L’analisi gira in un processo separato, quindi l’interfaccia non si blocca.
 
-**Come è fatta:** un analizzatore legge il codice (albero sintattico per JavaScript e TypeScript) e produce i dati; la parte grafica li disegna soltanto. Gira in un processo separato, quindi l’interfaccia non si blocca, e rilegge solo i file cambiati.
+### Le viste
 
-| Modalità | Cosa mostra |
+| Vista | Cosa mostra |
 | --- | --- |
 | Overview | Cartelle e file; nei progetti grandi le cartelle si aprono con un doppio clic |
 | File Map | File e dipendenze, raggruppati per cartella |
-| Function Map | Funzioni, metodi, classi e chiamate |
-| Dependency Map | Dipendenze interne ed esterne, a colonne |
-| Component Map | Classi, componenti e moduli |
+| Function Map | Funzioni, metodi, classi, interfacce e chiamate |
+| Dependency Map | Dipendenze interne ed esterne |
+| Component Map | Classi, componenti (React e Vue) e moduli |
 | Entry Points | I punti di ingresso e ciò che raggiungono |
 
-- **Muoversi:** rotella o due dita per lo zoom, trascina lo sfondo o i nodi, mini-mappa, **Adatta** e **Reset**. Da tastiera: frecce, `+`, `-`, `0`.
-- **Dettagli:** un clic su un nodo mostra righe, funzioni, import, export, chi lo usa. **Apri nell’Editor** porta alla riga.
-- **Ricerca e filtri:** nella barra laterale, per nome, tipo, linguaggio, cartella, collegamento, interne o esterne, solo cicli.
-- **Statistiche:** file, cartelle, funzioni, classi, dipendenze, collegamenti, cicli e linguaggi. Un clic su **Cicli** mostra solo quelli.
-- **AI:** **Analyze with AI** e il menu **Azioni AI** inviano al modello i dati della mappa, non il codice. L’AI distingue fatti verificati e ipotesi; ogni modifica resta da approvare.
-- **Esporta:** PNG e SVG della vista, JSON e Markdown di tutto il progetto.
-- **Esclusioni:** `node_modules`, `dist`, file minificati e simili sono ignorati; l’elenco si cambia nella barra laterale.
+### Muoversi
 
-Linea continua significa collegamento dimostrato dal codice; tratteggiata significa potenziale o non determinabile.
+- Rotella o due dita per lo zoom, trascina lo sfondo o i nodi, mini-mappa, **Adatta**, **Reset**. Da tastiera: frecce, `+`, `-`, `0`.
+- **◀ ▶** (o `Alt`+frecce) tornano alle selezioni precedenti; in alto compare il percorso dell’elemento scelto.
+- **Maiusc + clic** su due elementi, oppure **Percorso da qui verso…**, mostra il percorso che li unisce.
+- **Mostra attorno alla selezione** isola i vicini; **Disposizione** (libera, a colonne, radiale, griglia) e **Colori** (per tipo, complessità, accoppiamento, condivisione, librerie) cambiano il modo di leggere la mappa.
+- La **Legenda** in basso accende e spegne tipi di nodo e livelli di affidabilità. Nella barra laterale ci sono ricerca e filtri.
 
-**Limiti:**
+### Quanto è sicuro un collegamento
 
-- Linguaggi letti: JavaScript, TypeScript, HTML, CSS e JSON. Per aggiungerne altri si scrive un parser in `src/architecture/parsers/`.
-- Le chiamate decise solo durante l’esecuzione (callback, `oggetto.metodo()` di tipo ignoto, nomi calcolati) non vengono collegate: compaiono come “non determinabili”.
+| Livello | Significato | Linea |
+| --- | --- | --- |
+| Certa | Scritta nel codice | continua |
+| Probabile | Dedotta, per esempio dal nome di un metodo | tratteggiata |
+| Dinamica | Decisa durante l’esecuzione: si mostrano i candidati | a punti |
+| Non determinabile | Non si può sapere dal codice | tratteggiata |
+
+### Pannelli
+
+- **Dettagli:** righe, complessità, funzioni, import, export, chi usa l’elemento; **Apri nell’Editor** porta alla riga.
+- **Salute:** punteggio da 0 a 100, media di otto metriche (cicli, accoppiamento, coesione, complessità, modularità, manutenibilità, riutilizzabilità, distribuzione delle responsabilità). Ogni metrica mostra formula, dato, affidabilità ed elementi coinvolti. Serve a confrontare il progetto con sé stesso, non è un voto assoluto.
+- **Problemi:** cosa è stato trovato, dove, perché conta, come risolverlo e con che priorità.
+- **Impatto:** chi dipende dall’elemento, direttamente o no, distinguendo l’impatto dimostrabile da quello ipotetico.
+- **Confronta:** differenze tra due snapshot o tra uno snapshot e lo stato attuale.
+- **AI:** domande libere e azioni pronte. Al modello vanno i dati della mappa, non il codice; ogni modifica resta da approvare.
+
+Nel pannello **Problemi**, il pulsante **Controlla versioni su npm** segnala librerie vecchie o deprecate. Parte solo se lo premi e invia al registro npm soltanto i nomi delle librerie.
+
+### Esportare
+
+PNG, SVG, Mermaid, JSON e Markdown della vista corrente; JSON e documentazione di tutto il progetto; report HTML navigabile; report criticità; report del confronto. Il **PDF** si ottiene dalla finestra di stampa scegliendo “Salva come PDF”.
+
+`node_modules`, `dist`, file minificati e simili sono ignorati; l’elenco si cambia nella barra laterale. Di `package-lock.json` si leggono solo le versioni installate.
+
+### Limiti
+
+- Linguaggi letti: JavaScript, TypeScript, Vue, HTML, CSS e JSON. Per aggiungerne altri si scrive un parser in `src/architecture/parsers/`.
+- Le chiamate decise solo durante l’esecuzione (callback, `oggetto.metodo()` di tipo ignoto, nomi calcolati) non vengono collegate.
 - I tipi TypeScript non vengono controllati e gli alias di `tsconfig` non vengono risolti.
-- “Potenzialmente inutilizzato” è un’ipotesi: un file può essere caricato in modi che il codice non dichiara.
+- I principi SOLID non sono verificati in automatico: si possono chiedere all’AI, che deve distinguere ciò che è dimostrato.
+- “Inutilizzato” e “mai richiamato” sono ipotesi: un codice può essere usato in modi che non dichiara.
 - Oltre 1500 nodi in una vista vengono mostrati i più collegati.
 - Funziona nell’app web o installata, non nella versione a file singolo.
 

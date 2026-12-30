@@ -2,7 +2,22 @@
 import {forceSimulation,forceLink,forceManyBody,forceCollide,forceX,forceY} from 'd3-force';
 import {radius} from './style.js';
 function seeded(){let s=42;return()=>(s=(s*16807)%2147483647)/2147483647}
-export function layout(nodes,edges,{kind='force',prev={}}={}){return kind==='layers'?layers(nodes,edges):force(nodes,edges,prev)}
+export function layout(nodes,edges,{kind='force',prev={},center}={}){return kind==='layers'?layers(nodes,edges):kind==='radial'?radial(nodes,edges,center):kind==='grid'?grid(nodes):force(nodes,edges,prev)}
+// Anelli attorno a un elemento: più è lontano, più passi servono per raggiungerlo.
+function radial(nodes,edges,center){const ids=new Set(nodes.map(n=>n.id)),next=new Map(nodes.map(n=>[n.id,[]]));
+for(const e of edges)if(ids.has(e.from)&&ids.has(e.to)&&e.from!==e.to){next.get(e.from).push(e.to);next.get(e.to).push(e.from)}
+const root=ids.has(center)?center:[...next].sort((a,b)=>b[1].length-a[1].length)[0]?.[0],depth=new Map([[root,0]]),queue=[root],rings=[[root]];
+for(let i=0;i<queue.length;i++)for(const w of next.get(queue[i])||[])if(!depth.has(w)){const d=depth.get(queue[i])+1;depth.set(w,d);(rings[d]??=[]).push(w);queue.push(w)}
+const lost=nodes.filter(n=>!depth.has(n.id)).map(n=>n.id);if(lost.length)rings.push(lost);
+const pos={},angle=new Map();let radius=0;
+rings.forEach((ring,d)=>{if(!d){pos[ring[0]]=[0,0];return}radius=Math.max(radius+170,ring.length*55/(2*Math.PI));
+const mean=id=>{const a=next.get(id).filter(v=>angle.has(v)).map(v=>angle.get(v));return a.length?a.reduce((s,x)=>s+x,0)/a.length:9};ring.sort((a,b)=>mean(a)-mean(b));
+ring.forEach((id,i)=>{const a=i/ring.length*2*Math.PI;angle.set(id,a);pos[id]=[Math.round(Math.cos(a)*radius),Math.round(Math.sin(a)*radius)]})});return pos}
+// Griglia ordinata per cartella: un blocco per gruppo.
+function grid(nodes){const groups=new Map();for(const n of nodes)(groups.get(n.group||'')||groups.set(n.group||'',[]).get(n.group||'')).push(n);
+const pos={};let x=0,y=0,row=0;const wide=Math.max(900,Math.sqrt(nodes.length)*200);
+for(const[,list]of[...groups].sort((a,b)=>a[0].localeCompare(b[0]))){const cols=Math.ceil(Math.sqrt(list.length)),w=cols*120,h=Math.ceil(list.length/cols)*80;if(x&&x+w>wide){x=0;y+=row+140;row=0}
+list.forEach((n,i)=>pos[n.id]=[x+(i%cols)*120,y+Math.floor(i/cols)*80]);x+=w+110;row=Math.max(row,h)}return pos}
 function force(nodes,edges,prev){const groups=[...new Set(nodes.map(n=>n.group||''))],ring=Math.max(260,Math.sqrt(nodes.length)*75);
 const centre=new Map(groups.map((g,i)=>[g,groups.length<2?[0,0]:[Math.cos(i*2*Math.PI/groups.length)*ring*.8,Math.sin(i*2*Math.PI/groups.length)*ring*.8]]));
 let known=0;const pts=nodes.map((n,i)=>{const p=prev[n.id];if(p){known++;return{id:n.id,x:p[0],y:p[1],r:radius(n),g:n.group||''}}

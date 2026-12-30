@@ -84,7 +84,7 @@ try:
     # Interazione: zoom, trascinamento, mini-mappa, adatta, reset.
     shot=lambda:g.evaluate("document.querySelector('.arch-stage canvas').toDataURL()")
     g.wait_for_timeout(500);a=shot();g.click('[aria-label="Ingrandisci"]');g.wait_for_timeout(200);z=shot();ok('zoom',z!=a)
-    box=g.locator('.arch-stage canvas').first.bounding_box();g.mouse.move(box['x']+30,box['y']+box['height']-30);g.mouse.down();g.mouse.move(box['x']+160,box['y']+box['height']-90,steps=5);g.mouse.up();g.wait_for_timeout(200);ok('panoramica',shot()!=z)
+    box=g.locator('.arch-stage canvas').first.bounding_box();g.mouse.move(box['x']+30,box['y']+box['height']-80);g.mouse.down();g.mouse.move(box['x']+160,box['y']+box['height']-140,steps=5);g.mouse.up();g.wait_for_timeout(200);ok('panoramica',shot()!=z)
     g.click('text="Adatta"');g.wait_for_timeout(200);ok('adatta',shot()==a)
     g.mouse.move(box['x']+200,box['y']+200);g.mouse.wheel(0,-400);g.wait_for_timeout(200);w=shot();g.click('.arch-mini',position={'x':10,'y':10});g.wait_for_timeout(200);ok('mini-mappa',shot()!=w)
     g.click('text="Reset"');g.wait_for_timeout(900);ok('reset',g.locator('.arch-cover').is_hidden())
@@ -107,16 +107,57 @@ try:
 
     # AI: riceve i dati della mappa, non il codice; le modifiche restano da approvare.
     g.click('#bai');g.click('#aiview >> button:text-is("Modelli locali")');g.click('text=Rileva runtime');g.wait_for_timeout(1500);g.click('#aiview >> text=Apri editor');g.select_option('#model','ollama|qwen3:4b')
-    nav();snapshot=S()['files'];g.select_option('[aria-label="Azioni AI"]','Generate Architecture Documentation');g.wait_for_selector('#out >> text=Applica modifiche')
+    nav();snapshot=S()['files'];g.select_option('[aria-label="Azioni AI"]','Generate Architecture Documentation');g.wait_for_selector('.arch-details >> text=Rivedi e approva le modifiche')
     prompt=json.dumps(asked[-1],ensure_ascii=False)
     ok('ai riceve i dati',all(x in prompt for x in ['dipendenzeCircolariVerificate','lib/util.js','VERIFICATO']) and 'return a + b' not in prompt)
     ok('niente modifiche senza approvazione',S()['files']==snapshot)
-    g.click('text=Applica modifiche');ok('documento creato, codice intatto',S()['files']['ARCHITECTURE.md']=='# Architettura' and S()['files']['main.js']==snapshot['main.js'])
+    g.click('text=Rivedi e approva le modifiche');g.click('text=Applica modifiche');ok('documento creato, codice intatto',S()['files']['ARCHITECTURE.md']=='# Architettura' and S()['files']['main.js']==snapshot['main.js'])
+
+    # Analisi avanzata: salute, problemi, impatto, percorsi, navigazione, confronto, AI ed esportazioni.
+    nav();wait_stat('File',8);g.wait_for_timeout(600);mode('Overview')
+    panel=lambda k:(g.click(f'.arch-tools [data-panel="{k}"]'),g.wait_for_timeout(200))
+    panel('health');ok('salute con formule',re.search(r'\d+ / 100',detail()) and 'Dipendenze circolari' in detail() and 'Architecture Health Score' in detail())
+    g.click('.arch-details summary:has-text("Dipendenze circolari")');ok('formula visibile','Formula:' in detail())
+    panel('issues');ok('problemi con soluzione','Dipendenze circolari' in detail());g.click('.arch-details summary:has-text("Dipendenze circolari")');ok('priorità e soluzione','Soluzione:' in detail() and 'Alta' in detail())
+    mode('File Map');select('util.js');panel('impact');ok('impatto dimostrabile','Impatto dimostrabile' in detail() and 'main.js' in detail())
+    g.click('.arch-details >> text=Evidenzia sulla mappa');ok('briciole','util.js' in g.inner_text('.arch-crumbs'))
+    g.click('.arch-details [data-tab="details"]');select('main.js');ok('indietro attivo',g.locator('.arch-tools [aria-label="Indietro"]').is_enabled());g.click('[aria-label="Indietro"]');g.wait_for_timeout(300);ok('indietro','util.js' in g.inner_text('.arch-crumbs'));g.click('[aria-label="Avanti"]');g.wait_for_timeout(300);ok('avanti','main.js' in g.inner_text('.arch-crumbs'))
+    g.click('.arch-details [data-tab="details"]');select('util.js');g.click('.arch-details >> text=Percorso da qui verso…');find('main.js');g.locator('.arch-results button',has_text='main.js').first.click();g.wait_for_selector('.arch-details >> text=Percorso tra i due');ok('percorso tra due elementi','Il primo dipende dal secondo' in detail() and 'Percorso certo' in detail())
+    g.click('.arch-stage canvas >> nth=0',position={'x':3,'y':300});g.wait_for_timeout(300)
+    for k in ['columns','radial','grid','force','auto']:
+        if k!='columns':g.select_option('[aria-label="Disposizione"]',k);g.wait_for_timeout(500)
+    ok('disposizioni',g.locator('.arch-cover').is_hidden())
+    for k in ['complexity','coupling','shared','libs','type']:g.select_option('[aria-label="Colora per"]',k)
+    ok('colori',1)
+    select('util.js');g.select_option('[aria-label="Mostra attorno alla selezione"]','1');g.wait_for_timeout(600);ok('vicinato',"attorno alla selezione" in g.inner_text('.arch-note'));g.select_option('[aria-label="Mostra attorno alla selezione"]','0');g.wait_for_timeout(500)
+    g.click('.arch-legend summary');g.click('.arch-legend button:text-is("Dipendenze esterne")');g.wait_for_timeout(500);ok('legenda interattiva','>react<' not in export('svg').decode());g.click('.arch-legend button:text-is("Dipendenze esterne")');g.wait_for_timeout(500)
+    html=export('html').decode();ok('report html','<!doctype html>' in html and 'Criticità' in html and '<svg' in html and 'lib/util.js' in html)
+    (lambda p:(p.set_content(html),p.fill('#q','util'),ok('report navigabile',1<p.locator('#t tr:visible').count()<p.locator('#t tr').count()),p.close()))(c.new_page())
+    ok('mermaid',export('mmd').decode().startswith('flowchart LR'))
+    ok('criticità',export('issues').decode().startswith('# Criticità'))
+    ok('vista filtrata',json.loads(export('jsonv'))['filtered'] and '# Architettura' in export('mdv').decode())
+    g.evaluate("window.__printed=0;new MutationObserver(m=>{for(const r of m)for(const n of r.addedNodes)if(n.title==='Stampa del report')window.__printed++}).observe(document.body,{childList:true})")
+    g.select_option('[aria-label="Esporta"]','pdf');g.wait_for_timeout(500);ok('pdf via stampa',g.evaluate('window.__printed')==1)
+    # Confronto: fotografia, modifica, confronto.
+    panel('compare');g.click('.arch-details >> text=Fotografa ora');g.wait_for_timeout(300)
+    term('touch nuovo.js');nav();wait_stat('File',9);g.wait_for_timeout(500);panel('compare') if not g.locator('.arch-details >> text=Architecture Comparison').is_visible() else None
+    g.click('.arch-details button:text-is("Confronta ora")');g.wait_for_selector('.arch-details >> text=File aggiunti');ok('confronto','File aggiunti (1)' in detail())
+    with g.expect_download() as dl:g.click('.arch-details >> text=Scarica il report del confronto')
+    ok('report confronto','nuovo.js' in open(dl.value.path(),encoding='utf-8').read())
+    # AI: domanda libera con risposta dentro la mappa.
+    mode('File Map');select('util.js');g.click('.arch-details [data-tab="ai"]');g.fill('[aria-label="Domanda all’assistente"]','Perché util è importante?');g.click('.arch-details button:text-is("Chiedi")')
+    g.wait_for_selector('.arch-details pre');prompt=json.dumps(asked[-1],ensure_ascii=False);ok('domanda con contesto',all(x in prompt for x in ['Perché util','elementoSelezionato','dipendentiCerti','salute']) and 'return a + b' not in prompt)
+    # Controllo versioni: solo su richiesta, con un registro finto.
+    seen=[]
+    def registry(route):
+        seen.append(route.request.url);route.fulfill(status=200,headers={'access-control-allow-origin':'*'},content_type='application/json',body='{"version":"19.0.0"}')
+    g.route('https://registry.npmjs.org/**',registry);panel('issues');ok('npm non contattato da solo',not seen);g.click('.arch-details >> text=Controlla versioni su npm');g.wait_for_selector('.arch-details >> text=ultima 19.0.0');ok('versioni controllate',len(seen)==1 and 'indietro di 1' in detail())
+    g.click('.arch-details button:text-is("×")')
 
     # Cache dopo il riavvio, offline compreso.
-    g.reload();g.wait_for_selector('#views');nav();wait_stat('File',8);g.wait_for_timeout(500)
-    ok('cache riusata',re.search(r'[01] file riletti, [78] dalla cache',g.inner_text('.arch-status')))
-    g.wait_for_timeout(500);c.set_offline(True);g.reload();g.wait_for_selector('#views');nav();wait_stat('File',8);ok('funziona offline',1);c.set_offline(False)
+    g.reload();g.wait_for_selector('#views');nav();wait_stat('File',9);g.wait_for_timeout(500)
+    ok('cache riusata',re.search(r'[01] file riletti, [789] dalla cache',g.inner_text('.arch-status')))
+    g.wait_for_timeout(500);c.set_offline(True);g.reload();g.wait_for_selector('#views');nav();wait_stat('File',9);ok('funziona offline',1);c.set_offline(False)
 
     # Errori e casi limite.
     load({'rotto.js':'function (','solo.js':'const a = 1'});nav();wait_stat('File',2);select('rotto.js');ok('errore di parsing mostrato','Errore riga 1' in detail() and '1 con errori' in g.inner_text('.arch-status'))
