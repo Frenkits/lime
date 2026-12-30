@@ -19,6 +19,7 @@ import {ACTIONS,ABOUT,goal,summary} from './ai.js';
 import {impact} from './relations.js';
 import {compare,compareMarkdown} from './compare.js';
 import {checkVersions} from './npm.js';
+import {menu,tip,closeDrawer} from '../ui/shell.js';
 import {DEFAULT_EXCLUDE} from './config.js';
 export const NAME='Architecture Map';
 let root=null,panel=null,renderer=null,mode='overview',filters=emptyFilters(),positions={},choices=new Map(),current=null,drawn=null,turn=0,query='',ui_={};
@@ -29,30 +30,43 @@ let memo=fresh();
 const div=(cls,...c)=>{const d=el('div','',null,cls);d.append(...c);return d};
 const choice=(label,options,value,fn)=>{const s=el('select','');s.ariaLabel=label;for(const[v,t]of options)s.add(new Option(t,v));s.value=value;s.onchange=()=>fn(s.value,s);return s};
 function build(){root=$('arch');
-const modes=div('arch-modes',...Object.entries(MODES).map(([k,v])=>{const b=el('button',v,()=>{mode=k;show()});b.dataset.mode=k;return b}));
+const modes=div('arch-modes',...Object.entries(MODES).map(([k,v])=>{const b=el('button',v,()=>{mode=k;show()});b.dataset.mode=k;b.title={overview:'Cartelle e file',files:'File e dipendenze',functions:'Funzioni, classi e chiamate',deps:'Dipendenze interne ed esterne',components:'Classi, componenti e moduli',entries:'Punti di avvio e ciò che raggiungono'}[k];return b}));
 const btn=(t,label,fn)=>{const b=el('button',t,fn);b.title=b.ariaLabel=label;return b};
-const refresh=el('button','Aggiorna analisi',()=>update({force:true}));refresh.id='arch-refresh';
-const aiBtn=el('button','Analyze with AI',()=>ask('Analyze with AI'),'p');
-const actions=choice('Azioni AI',[['','Azioni AI…'],...Object.keys(ACTIONS).slice(1).map(a=>[a,a])],'',(v,s)=>{s.value='';if(v)ask(v)});
-const exp=choice('Esporta',[['','Esporta…'],['png','PNG (vista)'],['svg','SVG (vista)'],['mmd','Diagramma Mermaid (vista)'],['jsonv','JSON (vista)'],['mdv','Markdown (vista)'],['json','JSON (tutto)'],['md','Documentazione Markdown (tutto)'],['html','Report HTML navigabile'],['pdf','Report PDF (stampa)'],['issues','Report criticità']],'',(v,s)=>{s.value='';if(v)exportAs(v)});
-ui_.back=btn('◀','Indietro',()=>step(-1));ui_.forward=btn('▶','Avanti',()=>step(1));
-const lay=choice('Disposizione',[['auto','Disposizione automatica'],['force','Libera'],['layers','A colonne'],['radial','Radiale'],['grid','Griglia per cartella']],layoutKind,v=>{layoutKind=v;positions={};drawn=null;show()});
-const tone=choice('Colora per',Object.entries(METRICS).map(([k,v])=>[k,'Colori: '+v[0]]),colorBy,v=>{colorBy=v;paintColors()});
-const near=choice('Mostra attorno alla selezione',[['0','Mostra tutto'],['1','Solo vicini diretti'],['2','Fino a 2 passi'],['99','Tutto il collegato']],'0',v=>{filters.focus=Number(v);filters.around=marks();if(filters.focus&&!filters.around.length){emit('notice','Seleziona prima un elemento.');near.value='0';filters.focus=0;return}drawn=null;positions[mode]={};show()});ui_.near=near;
-ui_.tools=div('arch-tools',ui_.back,ui_.forward,btn('−','Riduci',()=>renderer.zoom(1/1.3)),btn('+','Ingrandisci',()=>renderer.zoom(1.3)),el('button','Adatta',()=>renderer.fit()),el('button','Reset',reset),near,lay,tone,
-...['health','issues','impact','compare'].map(k=>{const b=el('button',PANELS[k],()=>showPanel(tab===k?null:k));b.dataset.panel=k;return b}),refresh,aiBtn,actions,exp);
+const head=t=>el('small',t);
+const refresh=tip(el('button','Aggiorna analisi',()=>update({force:true})),'Rilegge tutti i file');refresh.id='arch-refresh';
+const aiBtn=tip(el('button','Analyze with AI',()=>ask('Analyze with AI'),'p'),'Chiede al modello di analizzare la mappa');
+const aiMenu=menu('AI',...Object.keys(ACTIONS).slice(1).map(a=>el('button',a,()=>ask(a))));
+const exp=menu('Esporta',head('Vista corrente'),...[['png','PNG (vista)'],['svg','SVG (vista)'],['mmd','Diagramma Mermaid (vista)'],['jsonv','JSON (vista)'],['mdv','Markdown (vista)']].map(([k,t])=>kind(k,t)),head('Tutto il progetto'),...[['json','JSON (tutto)'],['md','Documentazione Markdown (tutto)']].map(([k,t])=>kind(k,t)),head('Report'),...[['html','Report HTML navigabile'],['pdf','Report PDF (stampa)'],['issues','Report criticità']].map(([k,t])=>kind(k,t)));
+function kind(k,text){const b=el('button',text,()=>exportAs(k));b.dataset.export=k;return b}
+ui_.back=tip(btn('◀','Indietro',()=>step(-1)),'Elemento precedente (Alt+←)');ui_.forward=tip(btn('▶','Avanti',()=>step(1)),'Elemento successivo (Alt+→)');
+// Scelte a pulsanti: restano nel menu aperto, quella attiva è evidenziata.
+const chips=(label,list,get,set)=>{const row_=div('menu-chips');row_.role='group';row_.ariaLabel=label;const mark=()=>{for(const b of row_.children)b.ariaPressed=String(b.dataset.value===String(get()))};
+row_.append(...list.map(([v,t])=>{const b=el('button',t,()=>{set(v);mark()});b.dataset.value=v;b.dataset.keep='1';return b}));mark();return row_};
+let nearRow;const setNear=v=>{filters.focus=Number(v);filters.around=marks();if(filters.focus&&!filters.around.length){emit('notice','Seleziona prima un elemento.');filters.focus=0;return}drawn=null;positions[mode]={};show()};
+nearRow=chips('Mostra attorno alla selezione',[['0','Mostra tutto'],['1','Solo vicini diretti'],['2','Fino a 2 passi'],['99','Tutto il collegato']],()=>filters.focus,setNear);
+ui_.syncNear=()=>{for(const b of nearRow.children)b.ariaPressed=String(b.dataset.value===String(filters.focus))};
+const view_=menu('Vista',el('button','Reset',reset),head('Mostra attorno alla selezione'),nearRow,
+head('Disposizione'),chips('Disposizione',[['auto','Automatica'],['force','Libera'],['layers','A colonne'],['radial','Radiale'],['grid','Griglia per cartella']],()=>layoutKind,v=>{layoutKind=v;positions={};drawn=null;show()}),
+head('Colora per'),chips('Colora per',Object.entries(METRICS).map(([k,v])=>[k,v[0]]),()=>colorBy,v=>{colorBy=v;paintColors()}));
+const analysis=menu('Analisi',...['health','issues','impact','compare'].map(k=>{const b=el('button',PANELS[k],()=>showPanel(tab===k?null:k));b.dataset.panel=k;b.title={health:'Punteggio e metriche',issues:'Problemi trovati e soluzioni',impact:'Cosa succede se modifichi la selezione',compare:'Differenze tra due copie'}[k];return b}),refresh);
+ui_.tools=div('arch-tools',ui_.back,ui_.forward,tip(btn('−','Riduci',()=>renderer.zoom(1/1.3)),'Riduci (-)'),tip(btn('+','Ingrandisci',()=>renderer.zoom(1.3)),'Ingrandisci (+)'),tip(el('button','Adatta',()=>renderer.fit()),'Mostra tutta la mappa (0)'),
+view_,analysis,aiBtn,aiMenu,exp);
 ui_.stats=div('arch-stats');ui_.status=div('arch-status');
 const canvas=el('canvas','');canvas.tabIndex=0;canvas.ariaLabel='Mappa del progetto. Frecce per spostare, più e meno per lo zoom, 0 per adattare. Usa la ricerca per selezionare i nodi.';
 const mini=el('canvas','',null,'arch-mini');mini.ariaLabel='Mini-mappa';
 ui_.note=div('arch-note');ui_.cover=div('arch-cover');ui_.details=div('arch-details');ui_.details.hidden=true;
 ui_.crumbs=div('arch-crumbs');ui_.legend=el('details','',null,'arch-legend');ui_.tip=div('arch-tip');ui_.tip.hidden=true;
 ui_.stage=div('arch-stage',canvas,mini,div('arch-top',ui_.crumbs,ui_.note),ui_.legend,ui_.tip,ui_.cover);
-root.append(modes,ui_.tools,ui_.stats,ui_.status,div('arch-body',ui_.stage,ui_.details));
+const fold=el('button','',()=>{S.set.archStats=!S.set.archStats;persist();foldStats()},'fold');fold.id='arch-fold';ui_.fold=fold;
+ui_.info=div('arch-info',fold,ui_.stats,ui_.status);
+root.append(modes,ui_.tools,ui_.info,div('arch-body',ui_.stage,ui_.details));foldStats();
 root.addEventListener('keydown',e=>{if(e.altKey&&e.key==='ArrowLeft'){e.preventDefault();step(-1)}else if(e.altKey&&e.key==='ArrowRight'){e.preventDefault();step(1)}else if(e.key==='Escape'){renderer.marked=new Set();renderer.mark(null);renderer.select(null)}});
 renderer=new Renderer(canvas,mini,{getAccent:()=>S.set.accent,onSelect:picked,onHover:tooltip,onOpen:n=>{if(n.type==='folder'){choices.set(n.id,!n.open);show()}else if(n.path)openInEditor(n.path,n.line)}});
 ui_.canvas=canvas;ui_.mini=mini}
+// Statistiche richiuse: restano Cicli e Salute, che si possono cliccare.
+function foldStats(){const min=!!S.set.archStats;ui_.info.classList.toggle('min',min);ui_.fold.textContent=min?'▸':'▾';ui_.fold.ariaLabel=ui_.fold.title=min?'Mostra tutte le statistiche':'Riduci le statistiche';ui_.fold.ariaExpanded=String(!min)}
 const marks=()=>renderer.marked.size?[...renderer.marked]:selected?[selected]:[];
-function reset(){positions={};filters.focus=0;ui_.near.value='0';renderer.found=null;renderer.marked=new Set();renderer.highlight=null;renderer.selected=null;selected=target=null;drawn=null;showPanel(null);show()}
+function reset(){positions={};filters.focus=0;ui_.syncNear();renderer.found=null;renderer.marked=new Set();renderer.highlight=null;renderer.selected=null;selected=target=null;drawn=null;showPanel(null);show()}
 function picked(id){selected=id;target=null;
 // "Percorso da qui": il secondo elemento scelto chiude la coppia.
 if(id&&memo.pathFrom&&id!==memo.pathFrom){renderer.marked=new Set([memo.pathFrom,id]);memo.pathFrom=null;tab='details';renderer.paint()}
@@ -88,7 +102,7 @@ old.replaceChildren(head,inspector(tab,panelContext()));old.hidden=false;old.dat
 if(same){old.querySelectorAll('details').forEach((d,i)=>{if(i in open)d.open=open[i]});old.scrollTop=top}else old.scrollTop=0}
 // Evidenzia un insieme di elementi, passando alla vista che li contiene.
 async function markOnMap(ids){const g=state.graph,nodes=ids.map(i=>g.nodes.find(n=>n.id===i)).filter(Boolean);if(!nodes.length)return;
-if(!nodes.every(n=>current?.nodes.some(x=>x.id===n.id))){const symbols=nodes.filter(n=>SYMBOL.test(n.type)).length>nodes.length/2;mode=symbols?'functions':'files';filters=emptyFilters();ui_.near.value='0';
+if(!nodes.every(n=>current?.nodes.some(x=>x.id===n.id))){const symbols=nodes.filter(n=>SYMBOL.test(n.type)).length>nodes.length/2;mode=symbols?'functions':'files';filters=emptyFilters();ui_.syncNear();
 for(const n of nodes)if(n.path){const p=n.path.split('/');for(let i=1;i<p.length;i++)choices.set('dir:'+p.slice(0,i).join('/'),true)}drawSideArch();await show()}
 const shown=new Set(current.nodes.map(n=>n.id)),list=ids.map(i=>shown.has(i)?i:'file:'+g.nodes.find(n=>n.id===i)?.path).filter(i=>shown.has(i));
 renderer.mark(list);if(list.length){const first=renderer.pos[list[0]];if(first&&list.length<4){renderer.tx=ui_.canvas.clientWidth/2-first[0]*renderer.k;renderer.ty=ui_.canvas.clientHeight/2-first[1]*renderer.k;renderer.moved=true;renderer.paint()}else renderer.fit()}}
@@ -130,7 +144,7 @@ else if(state.status==='error')title('Errore di analisi',el('p',state.error),el(
 else if(!g)title(NAME,el('p','Visualizza e comprendi l’architettura del tuo progetto.'),el('button','Analyze Project',()=>update(),'p'),...state.error?[el('small',state.error)]:[]);
 else if(g.stats.files===g.stats.unsupported)title('Nessun file supportato',el('p','Architecture Map legge JavaScript, TypeScript, Vue, HTML, CSS e JSON.'));
 else if(current&&!current.nodes.length)title('Niente da mostrare',el('p',current.note||'Nessun elemento in questa vista: cambia modalità o filtri.'),el('button','Azzera filtri',()=>{filters=emptyFilters();drawSideArch();show()}));
-ui_.cover.replaceChildren(...cover);ui_.cover.hidden=!cover.length;ui_.tools.hidden=ui_.stats.hidden=ui_.legend.hidden=!g;
+ui_.cover.replaceChildren(...cover);ui_.cover.hidden=!cover.length;ui_.tools.hidden=ui_.stats.hidden=ui_.legend.hidden=ui_.fold.hidden=!g;
 if(g){const s=g.stats;ui_.stats.replaceChildren(...[['File',s.files],['Cartelle',s.folders],['Funzioni',s.functions],['Classi',s.classes],['Dipendenze',s.dependencies],['Collegamenti',s.links]].map(([k,v])=>div('stat',el('b',String(v)),el('small',k))),
 (()=>{const b=el('button','',()=>{filters.cycles=!filters.cycles;if(filters.cycles)mode='files';drawSideArch();show()},'stat'+(s.cycles?' bad':'')+(filters.cycles?' on':''));b.title='Mostra solo le dipendenze circolari';b.append(el('b',String(s.cycles)),el('small','Cicli'));return b})(),
 div('stat',el('b',Object.keys(s.languages).join(', ')||'—'),el('small','Linguaggi')),(()=>{const b=el('button','',()=>showPanel('health'),'stat');b.append(el('b',g.health.score===null?'—':g.health.score+'/100'),el('small','Salute'));return b})())}
@@ -155,7 +169,7 @@ toPNG(current,renderer.pos,accent,tint).then(b=>download(base+'.png',b)).catch(e
 function drawSideArch(){if(!panel)panel=div('arch-side');const g=state.graph;
 const input=el('input','');input.type='search';input.placeholder='Cerca file, funzione, classe…';input.ariaLabel='Cerca nella mappa';input.value=query;
 const results=div('arch-results');const run=()=>{query=input.value;const hits=g?search(g,query):[];renderer.found=hits.length?new Set(hits.map(n=>n.id)):null;renderer.paint();
-results.replaceChildren(...hits.map(n=>{const b=el('button','',()=>{if(tab&&tab!=='impact')tab='details';goTo(n.id).then(drawPanel)});b.append(el('span',n.name),el('small',TYPES[n.type]+(n.path&&n.path!==n.name?' · '+n.path:'')));return b}),...query&&!hits.length?[el('small','Nessun risultato.')]:[])};
+results.replaceChildren(...hits.map(n=>{const b=el('button','',()=>{if(tab&&tab!=='impact')tab='details';closeDrawer();goTo(n.id).then(drawPanel)});b.append(el('span',n.name),el('small',TYPES[n.type]+(n.path&&n.path!==n.name?' · '+n.path:'')));return b}),...query&&!hits.length?[el('small','Nessun risultato.')]:[])};
 input.oninput=run;input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();results.querySelector('button')?.click()}};
 const checks=(title,key,entries)=>{const d=el('details','');d.dataset.k=key;d.append(el('summary',title));for(const[value,text,color]of entries){const l=el('label',' '+text),b=el('input',''),dot=el('i','');b.type='checkbox';b.checked=!filters[key].includes(value);
 b.onchange=()=>{filters[key]=b.checked?filters[key].filter(x=>x!==value):[...filters[key],value];drawLegend();show()};if(color)dot.style.background=color;l.prepend(b,...color?[dot]:[]);d.append(l)}return d};
@@ -188,4 +202,4 @@ if(!state.graph){current=drawn=null;renderer.set({nodes:[],edges:[]},{});drawPan
 else if(changedGraph){memo.versions=null;renderer.highlight=null;trail=trail.filter(i=>state.graph.nodes.some(n=>n.id===i));at=trail.length-1}
 if(visible()){if(changedGraph){drawSideArch();if(state.graph)show()}paintState()}else if(changedGraph&&state.graph)drawn=drawn&&'stale:'+drawn});
 on('side',()=>{toggle();if(visible()&&state.graph&&current===null)show();else if(visible()&&drawn?.startsWith?.('stale:')){drawn=drawn.slice(6);show()}});
-on('project:switched',()=>{positions={};filters=emptyFilters();choices=new Map();query='';current=drawn=seen=null;mode='overview';selected=target=tab=null;trail=[];at=-1;memo=fresh();if(renderer){renderer.found=null;renderer.selected=null;renderer.marked=new Set();renderer.highlight=null;ui_.near.value='0'}});
+on('project:switched',()=>{positions={};filters=emptyFilters();choices=new Map();query='';current=drawn=seen=null;mode='overview';selected=target=tab=null;trail=[];at=-1;memo=fresh();if(renderer){renderer.found=null;renderer.selected=null;renderer.marked=new Set();renderer.highlight=null;ui_.syncNear()}});

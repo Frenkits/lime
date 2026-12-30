@@ -11,11 +11,13 @@ import {render,side,emit} from '../core/event-bus.js';
 import {drawGit,refresh} from '../git/git-view.js';
 import {drawPlugins} from '../plugins/plugin-view.js';
 import {drawArchSide} from '../architecture/view.js';
+import {closeDrawer,tip} from '../ui/shell.js';
 let query='';
 function showRuns(){const box=el('div','');box.style.cssText='max-height:60vh;overflow:auto';
 for(const r of S.runs){const d=el('details','');d.append(el('summary',new Date(r.t).toLocaleString('it')+' · '+r.name+' · '+r.status),...r.lines.map(l=>el('pre',l)));box.append(d)}
 if(!S.runs.length)box.append(el('p','Ancora nessuna esecuzione.'));modal(el('p','Registro esecuzioni'),box,el('button','Chiudi',close))}
-function drawSide(){$('views').replaceChildren(...['Explorer','Cerca','Architecture Map','Git','Automazioni','Snapshot','Plugin','Stile'].map(v=>el('button',v,()=>{ui.view=v;side();if(v==='Git')refresh()},(v===ui.view?'on':'')+(v==='Architecture Map'?' arch-nav':''))));
+const NAV=[['Codice',[['Explorer','File del progetto'],['Cerca','Cerca testo in tutti i file']]],['Progetto',[['Git','Commit, branch e GitHub'],['Snapshot','Copie del progetto da ripristinare'],['Automazioni','Azioni eseguite da sole']]],['Strumenti',[['Architecture Map','Mappa del codice'],['Plugin','Comandi aggiuntivi'],['Stile','Colore, caratteri e opzioni dell’editor']]]];
+function drawSide(){$('views').replaceChildren(...NAV.flatMap(([group,items])=>[el('small',group),...items.map(([v,help])=>tip(el('button',v,()=>{ui.view=v;side();if(v==='Git')refresh();if(v==='Architecture Map')closeDrawer()},(v===ui.view?'on':'')+(v==='Architecture Map'?' arch-nav':'')),help))]));
 const p=$('side');p.replaceChildren();
 if(ui.view==='Git')drawGit(p);if(ui.view==='Architecture Map')drawArchSide(p);if(ui.view==='Plugin')drawPlugins(p);
 if(ui.view==='Explorer'){Object.keys(S.files).sort().forEach(n=>p.append(row(el('button',n,()=>openFile(n)),el('button','×',()=>confirmBox('Eliminare '+n+'?',()=>{snapshot('Prima di eliminare '+n);delete S.files[n];S.open=S.open.filter(x=>x!==n);if(S.active===n)S.active=S.open[0]||'';render()})))));p.append(el('button','Nuovo file',newFile,'p'))}

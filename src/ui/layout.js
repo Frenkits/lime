@@ -1,7 +1,16 @@
-import {ui,out} from '../core/state.js';
+import {S,ui,out,persist} from '../core/state.js';
 import {$,el} from './components.js';
 import {emit,bottom} from '../core/event-bus.js';
-function drawPanel(){$('btabs').replaceChildren(...['Console','Terminale','Problemi','Anteprima','Attività AI'].map(t=>el('button',t,()=>{ui.tab=t;bottom()},t===ui.tab?'on':'')));
+let seen='';
+function drawPanel(){
+// Se arriva qualcosa di nuovo (output, scheda, anteprima) il pannello chiuso si riapre da solo.
+const now=ui.tab+Object.values(out).map(v=>Array.isArray(v)?v.length+':'+v.at(-1):'').join()+(out.frame?.srcdoc||'').length;
+if(seen&&now!==seen&&S.set.noBot){S.set.noBot=false;persist()}seen=now;
+const HELP={Console:'Messaggi dei programmi avviati',Terminale:'Comandi scritti',Problemi:'Errori trovati',Anteprima:'La pagina in esecuzione','Attività AI':'Richieste e proposte dell’AI'};
+const fold=el('button',S.set.noBot?'▴':'▾',()=>{S.set.noBot=!S.set.noBot;persist();bottom()},'fold');fold.ariaLabel=S.set.noBot?'Apri il pannello':'Chiudi il pannello';fold.title=fold.ariaLabel;
+$('bot').classList.toggle('closed',!!S.set.noBot);
+$('btabs').replaceChildren(...['Console','Terminale','Problemi','Anteprima','Attività AI'].map(t=>el('button',t,()=>{ui.tab=t;S.set.noBot=false;persist();bottom()},t===ui.tab?'on':'')),fold);
+for(const b of $('btabs').children)b.title||=HELP[b.textContent]||'';
 let host=$('prev');if(!host){host=el('div','');host.id='prev';host.style.cssText='height:160px;flex:none';$('bot').append(host)}
 if(out.frame&&out.frame.parentNode!==host)host.replaceChildren(out.frame);
 host.style.cssText=ui.tab==='Anteprima'?'flex:3':'height:0;overflow:hidden';

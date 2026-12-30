@@ -62,8 +62,9 @@ L'app si apre anche offline, dopo il primo avvio. L'AI cloud richiede internet.
 | Aggiorna | Compare quando c'è una versione nuova |
 | Salva / Esegui | Salva o esegue il file attivo |
 | Comandi | Apre la Command Palette |
+| ☰ | Mostra o nasconde la barra laterale |
 
-**Barra laterale**
+**Barra laterale** (tre gruppi: Codice, Progetto, Strumenti)
 
 | Scheda | Cosa fa |
 |---|---|
@@ -78,7 +79,7 @@ L'app si apre anche offline, dopo il primo avvio. L'AI cloud richiede internet.
 
 **Pannello in basso**: Console, Terminale, Problemi, Anteprima, Attività AI.
 
-La barra laterale si allarga trascinandone l'angolo, il pannello in basso trascinando la linea sopra di esso.
+La barra laterale si allarga trascinandone l'angolo, il pannello in basso trascinando la linea sopra di esso. Il pannello in basso si chiude con **▾** e si riapre da solo quando arriva un risultato. Sugli schermi piccoli la barra laterale si apre con **☰** sopra il contenuto.
 
 ## Progetti
 
@@ -118,6 +119,7 @@ Nella barra laterale, **Architecture Map** analizza i file del progetto e li dis
 
 ### Muoversi
 
+- La barra ha i comandi più usati e quattro menu: **Vista** (Reset, vicinato, disposizione, colori), **Analisi** (salute, problemi, impatto, confronto, aggiornamento), **AI** (azioni pronte) ed **Esporta**.
 - Rotella o due dita per lo zoom, trascina lo sfondo o i nodi, mini-mappa, **Adatta**, **Reset**. Da tastiera: frecce, `+`, `-`, `0`.
 - **◀ ▶** (o `Alt`+frecce) tornano alle selezioni precedenti; in alto compare il percorso dell’elemento scelto.
 - **Maiusc + clic** su due elementi, oppure **Percorso da qui verso…**, mostra il percorso che li unisce.

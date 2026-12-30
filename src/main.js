@@ -16,6 +16,7 @@ import {setSample} from './ai/adapters/claude-page.js';
 import {showAi,startAiUi} from './ui/ai-settings.js';
 import {addProvider,testProvider,find} from './ai/core/provider-manager.js';
 import {appMenu} from './ui/app-menu.js';
+import {toggleSide,startShell} from './ui/shell.js';
 import {startPwa} from './core/pwa.js';
 import {startMonaco,action} from './editor/monaco.js';
 import './command-center/activity-manager.js';
@@ -37,14 +38,14 @@ register('Esegui','Avvia il progetto',go(()=>run('index.html'in S.files?'index.h
 register('Progetto','Crea snapshot',()=>{snapshot('Manuale');side()});
 for(const[n,f]of quick().slice(1))register('Azioni',n,f);
 register('Vista','Apri Automation Studio',go(()=>{ui.view='Automazioni';side()}));
-register('Vista','Mostra o nascondi sidebar',()=>{const a=document.querySelector('aside');a.hidden=!a.hidden});
+register('Vista','Mostra o nascondi sidebar',()=>toggleSide());
 register('Tema','Lime',theme('#B7FF35'));register('Tema','Verde secondario',theme('#80D923'));
 for(const g of ['Trova e correggi tutti i bug','Spiega il file attivo','Genera i test','Crea README.md'])register('LIME AI',g,go(()=>ai(g)));
 $('bcc').onclick=()=>show($('center').hidden);
-register('Progetto','Nuovo progetto',newProject);register('Progetto','Gestisci progetti',manage);register('Git','Apri pannello Git',go(openGit));register('Git','Push su GitHub',go(gitQuick('push')));register('Git','Pull da GitHub',go(gitQuick('pull')));register('Vista','Apri Architecture Map',go(()=>{ui.view='Architecture Map';document.querySelector('aside').hidden=false;side()}));register('Plugin','Gestisci plugin',go(()=>{ui.view='Plugin';document.querySelector('aside').hidden=false;side()}));
+register('Progetto','Nuovo progetto',newProject);register('Progetto','Gestisci progetti',manage);register('Git','Apri pannello Git',go(openGit));register('Git','Push su GitHub',go(gitQuick('push')));register('Git','Pull da GitHub',go(gitQuick('pull')));register('Vista','Apri Architecture Map',go(()=>{ui.view='Architecture Map';toggleSide(true);side()}));register('Plugin','Gestisci plugin',go(()=>{ui.view='Plugin';toggleSide(true);side()}));
 // Solo per i test: tempo massimo ridotto.
 if(new URLSearchParams(location.search).has('fastplugin'))setLimit(2000);
-startProjects();render();emit('project:opened',S.project.name);$('bapp').onclick=appMenu;register('App','Impostazioni, esporta e aggiornamenti',appMenu);
+startShell();startProjects();render();emit('project:opened',S.project.name);$('bapp').onclick=appMenu;register('App','Impostazioni, esporta e aggiornamenti',appMenu);
 startAiUi();
 for(const[n,id,k]of[['Trova','actions.find','Ctrl+F'],['Sostituisci','editor.action.startFindReplaceAction','Ctrl+H'],['Formatta documento','editor.action.formatDocument','Shift+Alt+F'],['Vai al simbolo','editor.action.quickOutline','Ctrl+Shift+O'],['Vai alla riga','editor.action.gotoLine','Ctrl+G'],['Rinomina simbolo','editor.action.rename','F2']])register('Editor',n,go(action(id)),k);
 startMonaco({save,palette});

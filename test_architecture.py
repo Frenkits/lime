@@ -42,8 +42,12 @@ try:
     detail=lambda:g.inner_text('.arch-details')
     nodes=lambda:g.inner_text('.arch-results')
     def mode(m):g.click(f'.arch-modes >> text="{m}"');g.wait_for_timeout(700)
+    # I comandi stanno in menu: cambia solo il modo di raggiungerli.
+    def pick(name,target):
+        g.click(f'.arch-tools [data-menu="{name}"]');g.click(target);g.keyboard.press('Escape') if g.locator('.menu-pop:visible').count() else None
+    def choice(group,value):pick('Vista',f'[aria-label="{group}"] [data-value="{value}"]')
     def export(kind):
-        with g.expect_download() as d:g.select_option('[aria-label="Esporta"]',kind)
+        with g.expect_download() as d:pick('Esporta',f'[data-export="{kind}"]')
         return open(d.value.path(),'rb').read()
 
     load(FILES);nav()
@@ -87,7 +91,7 @@ try:
     box=g.locator('.arch-stage canvas').first.bounding_box();g.mouse.move(box['x']+30,box['y']+box['height']-80);g.mouse.down();g.mouse.move(box['x']+160,box['y']+box['height']-140,steps=5);g.mouse.up();g.wait_for_timeout(200);ok('panoramica',shot()!=z)
     g.click('text="Adatta"');g.wait_for_timeout(200);ok('adatta',shot()==a)
     g.mouse.move(box['x']+200,box['y']+200);g.mouse.wheel(0,-400);g.wait_for_timeout(200);w=shot();g.click('.arch-mini',position={'x':10,'y':10});g.wait_for_timeout(200);ok('mini-mappa',shot()!=w)
-    g.click('text="Reset"');g.wait_for_timeout(900);ok('reset',g.locator('.arch-cover').is_hidden())
+    pick('Vista','.menu-pop button:text-is("Reset")');g.wait_for_timeout(900);ok('reset',g.locator('.arch-cover').is_hidden())
 
     # Aggiornamento automatico: modifica, nuovo file, rinomina, eliminazione, ciclo.
     g.click('#views >> text=Explorer');g.click('#side button:text-is("main.js")');g.click('#ed .view-lines');g.keyboard.press('Control+End');g.keyboard.type('\nfunction nuova() {}')
@@ -103,11 +107,11 @@ try:
     g.click('#views >> text=Explorer');g.click('#side button:text-is("lib/util.js")');g.click('#ed .view-lines');g.keyboard.press('Control+Home');g.keyboard.type("import '../main.js';\n")
     nav();wait_stat('Cicli',1);ok('ciclo rilevato',1)
     g.locator('.stat.bad').click();g.wait_for_timeout(900);s=export('svg').decode();ok('solo il ciclo','>main.js<' in s and '>util.js<' in s and '>react<' not in s);g.locator('.stat.bad').click()
-    g.click('#arch-refresh');g.wait_for_function("document.querySelector('.arch-status').textContent.includes('7 file riletti')");ok('aggiorna analisi',1)
+    pick('Analisi','#arch-refresh');g.wait_for_function("document.querySelector('.arch-status').textContent.includes('7 file riletti')");ok('aggiorna analisi',1)
 
     # AI: riceve i dati della mappa, non il codice; le modifiche restano da approvare.
     g.click('#bai');g.click('#aiview >> button:text-is("Modelli locali")');g.click('text=Rileva runtime');g.wait_for_timeout(1500);g.click('#aiview >> text=Apri editor');g.select_option('#model','ollama|qwen3:4b')
-    nav();snapshot=S()['files'];g.select_option('[aria-label="Azioni AI"]','Generate Architecture Documentation');g.wait_for_selector('.arch-details >> text=Rivedi e approva le modifiche')
+    nav();snapshot=S()['files'];pick('AI','.menu-pop button:text-is("Generate Architecture Documentation")');g.wait_for_selector('.arch-details >> text=Rivedi e approva le modifiche')
     prompt=json.dumps(asked[-1],ensure_ascii=False)
     ok('ai riceve i dati',all(x in prompt for x in ['dipendenzeCircolariVerificate','lib/util.js','VERIFICATO']) and 'return a + b' not in prompt)
     ok('niente modifiche senza approvazione',S()['files']==snapshot)
@@ -115,7 +119,7 @@ try:
 
     # Analisi avanzata: salute, problemi, impatto, percorsi, navigazione, confronto, AI ed esportazioni.
     nav();wait_stat('File',8);g.wait_for_timeout(600);mode('Overview')
-    panel=lambda k:(g.click(f'.arch-tools [data-panel="{k}"]'),g.wait_for_timeout(200))
+    panel=lambda k:(pick('Analisi',f'[data-panel="{k}"]'),g.wait_for_timeout(200))
     panel('health');ok('salute con formule',re.search(r'\d+ / 100',detail()) and 'Dipendenze circolari' in detail() and 'Architecture Health Score' in detail())
     g.click('.arch-details summary:has-text("Dipendenze circolari")');ok('formula visibile','Formula:' in detail())
     panel('issues');ok('problemi con soluzione','Dipendenze circolari' in detail());g.click('.arch-details summary:has-text("Dipendenze circolari")');ok('priorità e soluzione','Soluzione:' in detail() and 'Alta' in detail())
@@ -125,11 +129,11 @@ try:
     g.click('.arch-details [data-tab="details"]');select('util.js');g.click('.arch-details >> text=Percorso da qui verso…');find('main.js');g.locator('.arch-results button',has_text='main.js').first.click();g.wait_for_selector('.arch-details >> text=Percorso tra i due');ok('percorso tra due elementi','Il primo dipende dal secondo' in detail() and 'Percorso certo' in detail())
     g.click('.arch-stage canvas >> nth=0',position={'x':3,'y':300});g.wait_for_timeout(300)
     for k in ['columns','radial','grid','force','auto']:
-        if k!='columns':g.select_option('[aria-label="Disposizione"]',k);g.wait_for_timeout(500)
+        choice('Disposizione','layers' if k=='columns' else k);g.wait_for_timeout(500)
     ok('disposizioni',g.locator('.arch-cover').is_hidden())
-    for k in ['complexity','coupling','shared','libs','type']:g.select_option('[aria-label="Colora per"]',k)
+    for k in ['complexity','coupling','shared','libs','type']:choice('Colora per',k)
     ok('colori',1)
-    select('util.js');g.select_option('[aria-label="Mostra attorno alla selezione"]','1');g.wait_for_timeout(600);ok('vicinato',"attorno alla selezione" in g.inner_text('.arch-note'));g.select_option('[aria-label="Mostra attorno alla selezione"]','0');g.wait_for_timeout(500)
+    select('util.js');choice('Mostra attorno alla selezione','1');g.wait_for_timeout(600);ok('vicinato',"attorno alla selezione" in g.inner_text('.arch-note'));choice('Mostra attorno alla selezione','0');g.wait_for_timeout(500)
     g.click('.arch-legend summary');g.click('.arch-legend button:text-is("Dipendenze esterne")');g.wait_for_timeout(500);ok('legenda interattiva','>react<' not in export('svg').decode());g.click('.arch-legend button:text-is("Dipendenze esterne")');g.wait_for_timeout(500)
     html=export('html').decode();ok('report html','<!doctype html>' in html and 'Criticità' in html and '<svg' in html and 'lib/util.js' in html)
     (lambda p:(p.set_content(html),p.fill('#q','util'),ok('report navigabile',1<p.locator('#t tr:visible').count()<p.locator('#t tr').count()),p.close()))(c.new_page())
@@ -137,7 +141,7 @@ try:
     ok('criticità',export('issues').decode().startswith('# Criticità'))
     ok('vista filtrata',json.loads(export('jsonv'))['filtered'] and '# Architettura' in export('mdv').decode())
     g.evaluate("window.__printed=0;new MutationObserver(m=>{for(const r of m)for(const n of r.addedNodes)if(n.title==='Stampa del report')window.__printed++}).observe(document.body,{childList:true})")
-    g.select_option('[aria-label="Esporta"]','pdf');g.wait_for_timeout(500);ok('pdf via stampa',g.evaluate('window.__printed')==1)
+    pick('Esporta','[data-export="pdf"]');g.wait_for_timeout(500);ok('pdf via stampa',g.evaluate('window.__printed')==1)
     # Confronto: fotografia, modifica, confronto.
     panel('compare');g.click('.arch-details >> text=Fotografa ora');g.wait_for_timeout(300)
     term('touch nuovo.js');nav();wait_stat('File',9);g.wait_for_timeout(500);panel('compare') if not g.locator('.arch-details >> text=Architecture Comparison').is_visible() else None
@@ -175,7 +179,7 @@ try:
     g.click('.arch-cover button:text("Analyze Project")');wait_stat('File',500);g.wait_for_timeout(1500);ok('progetto grande',stat('Funzioni')=='75000')
     mode('Function Map');g.wait_for_selector('.arch-note >> text=Mostrati 1500',timeout=60000);ok('vista limitata',1)
     # Schermo stretto.
-    g.set_viewport_size({'width':390,'height':780});mode('Overview');ok('layout stretto',g.evaluate('document.documentElement.scrollWidth')<=390 and g.locator('.arch-stage').bounding_box()['height']>200)
+    g.set_viewport_size({'width':390,'height':780});g.wait_for_timeout(300);mode('Overview');ok('layout stretto',g.evaluate('document.documentElement.scrollWidth')<=390 and g.locator('.arch-stage').bounding_box()['height']>200)
     print('errori',E);ok('nessun errore di pagina',not E)
     print('TUTTO OK')
 finally:srv.kill()
