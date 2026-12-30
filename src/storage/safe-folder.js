@@ -67,6 +67,9 @@ box.replaceChildren(el('small','Cartella di sicurezza: “'+cfg.handle.name+'”
 row(el('button','Salva ora',async()=>{if(await permitted(true)){cfg.refused='';await save(true)}}),el('button','Ripristina da qui',restore),el('button','Cambia cartella',choose),el('button','Disattiva',off)))};
 redraw();return box}
 async function startFolder(){if(!supported())return;try{cfg=await store('readonly',s=>s.get('folder'))||null}catch{return}
-on('saved',later);on('stale',()=>{stale=true;clearTimeout(timer)});addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&since)save()});
+on('saved',later);on('stale',()=>{stale=true;clearTimeout(timer)});
+// Si salva quando passi a un'altra scheda, non mentre la pagina si chiude: quella scrittura resterebbe a metà.
+let leaving=false;addEventListener('pagehide',()=>leaving=true);addEventListener('pageshow',()=>leaving=false);
+addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&since&&!leaving)save()});
 if(cfg){later();redraw?.()}}
 export {folderBox,startFolder};

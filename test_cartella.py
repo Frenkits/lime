@@ -1,5 +1,5 @@
 # Fase 1B: cartella di sicurezza. Il selettore di cartelle del sistema è simulato con una cartella privata del browser.
-import subprocess,time,json
+import subprocess,time,json,tempfile
 from playwright.sync_api import sync_playwright
 srv=subprocess.Popen(['python3','-m','http.server','8818','-d','dist'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);time.sleep(1)
 def ok(n,v):
@@ -10,13 +10,14 @@ PUT="""async([n,t])=>{const d=await(await navigator.storage.getDirectory()).getD
 TODAY="new Date().toLocaleDateString('sv')"
 try:
   with sync_playwright() as p:
-    b=p.chromium.launch();E=[]
+    E=[]
     def context(init=FAKE):
-        c=b.new_context(viewport={'width':1366,'height':768},accept_downloads=True);c.route('https://fonts.*/**',lambda r:r.abort())
+        # Profilo salvato su disco, come nel browser di una persona.
+        c=p.chromium.launch_persistent_context(tempfile.mkdtemp(),viewport={'width':1366,'height':768},accept_downloads=True);c.route('https://fonts.*/**',lambda r:r.abort())
         if init:c.add_init_script(init)
         return c
     def open_(c):
-        g=c.new_page();g.on('pageerror',lambda e:None if 'listener LEAK' in str(e) else E.append(str(e)));g.goto('http://localhost:8818/?fastcopy');ready(g);return g
+        g=c.new_page();g.on('crash',lambda *a:print('LA PAGINA SI E CHIUSA DI COLPO',flush=True));g.on('pageerror',lambda e:None if 'listener LEAK' in str(e) else E.append(str(e)));g.goto('http://localhost:8818/?fastcopy');ready(g);return g
     def ready(g):g.wait_for_selector('#ed.mon .view-lines');g.wait_for_timeout(900)
     def again(g):g.reload();ready(g)
     files=lambda g,d=None:g.evaluate(LIST,d)
@@ -34,7 +35,8 @@ try:
     choose(g);f=files(g);n=today(g);ok('scelta la cartella, salva subito la copia di oggi',list(f)==[n] and json.loads(f[n])['limeBackup']==1)
     ok('dice cartella e ultima copia','Sicurezza' in app(g).inner_text() and 'Ultima copia' in app(g).inner_text());closed(g)
     write(g,'const nuova = 1;\n');g.wait_for_timeout(2000);ok('dopo una modifica salva da solo',main(files(g)[n])=='const nuova = 1;\n' and len(files(g))==1)
-    write(g,'const nuova = 2;\n');g.wait_for_timeout(200);again(g);g.wait_for_timeout(2000);ok('ricorda la cartella dopo la ricarica',main(files(g)[n])=='const nuova = 2;\n')
+    g.evaluate("()=>{let out=false;addEventListener('pagehide',()=>out=true);const q=FileSystemHandle.prototype.queryPermission;FileSystemHandle.prototype.queryPermission=function(o){if(out)localStorage.tardi=1;return q.call(this,o)}}")
+    write(g,'const nuova = 2;\n');g.wait_for_timeout(200);again(g);ok('mentre la pagina si chiude non scrive nella cartella',not g.evaluate('localStorage.tardi'));g.wait_for_timeout(2000);ok('ricorda la cartella dopo la ricarica',main(files(g)[n])=='const nuova = 2;\n')
     ok('niente chiavi o token di LIME nella copia','ghp_' not in ''.join(files(g).values()))
 
     # Una copia più povera non cancella quella buona
