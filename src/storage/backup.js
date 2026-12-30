@@ -11,10 +11,10 @@ import {accept} from '../automation/preview.js';
 import {parse} from '../plugins/host.js';
 const KEY=/\b(sk-ant-[\w-]{20,}|sk-[A-Za-z0-9_-]{32,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[\w]{40,}|AIza[\w-]{35})\b/;
 const download=(name,text)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
-async function collect(){const projects=[],missing=[],secrets=new Set();
+async function collect(quiet){const projects=[],missing=[],secrets=new Set();
 for(const{id,name}of list()){const d=dataOf(id),snaps=[];
 for(const s of d.snaps||[]){const files=await filesOf(s);if(files)snaps.push({label:s.label,time:s.time,files});else missing.push(name+': snapshot “'+s.label+'”')}
-let git=null;if(d.git){try{git={...d.git,repo:await dumpRepo(id)}}catch{missing.push(name+': cronologia Git')}}
+let git=null;if(d.git){try{git={...d.git,repo:await dumpRepo(id,quiet)}}catch{missing.push(name+': cronologia Git')}}
 for(const files of[d.files,...snaps.map(s=>s.files)])for(const[n,t]of Object.entries(files))if(KEY.test(t))secrets.add(name+' / '+n);
 projects.push({name,files:d.files,open:d.open,active:d.active,autos:d.autos,set:d.set,activity:d.activity,log:d.log,runs:d.runs,snaps,git})}
 const plugins=Object.values(S.plugins||{}).map(p=>({code:p.code,data:p.data}));

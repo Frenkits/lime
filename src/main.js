@@ -19,6 +19,7 @@ import {addProvider,testProvider,find} from './ai/core/provider-manager.js';
 import {appMenu} from './ui/app-menu.js';
 import {saveAll} from './storage/backup.js';
 import {startKeep} from './storage/keep.js';
+import {startFolder} from './storage/safe-folder.js';
 import {toggleSide,startShell} from './ui/shell.js';
 import {startPwa} from './core/pwa.js';
 import {startMonaco,action} from './editor/monaco.js';
@@ -59,7 +60,7 @@ for(const[n,id,k]of[['Trova','actions.find','Ctrl+F'],['Sostituisci','editor.act
 startMonaco({save,palette});
 window.claude?.use('sample').then(async s=>{if(!s)return;setSample(s);await testProvider((find('page')||addProvider('page')).id)});
 register('AI','AI Providers',()=>showAi(true,'Provider'));register('AI','Modelli locali',()=>showAi(true,'Modelli locali'));register('AI','Agenti e routing',()=>showAi(true,'Agenti e routing'));register('AI','Consumi',()=>showAi(true,'Consumi'));
-startPwa();startKeep();}
+startPwa();startKeep();startFolder();}
 if(!loading)start();else{modal(el('p','Carico i tuoi file…'));$('dlg').oncancel=e=>e.preventDefault();
 loading.then(()=>{$('dlg').oncancel=null;$('dlg').close();start()},()=>modal(el('p','Non riesco a leggere i tuoi file. Non ho modificato niente: chiudi le altre schede di LIME e ricarica.'),el('button','Ricarica',()=>location.reload(),'p')))}
 

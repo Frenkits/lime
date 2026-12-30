@@ -72,3 +72,5 @@ header{padding:4px 6px}.group{border-left:0;padding-left:0;flex-wrap:wrap}.group
 .menu{position:static}.arch-tools{position:relative}.menu-pop,.menu-pop.left{left:8px;right:8px;max-width:none}}
 
 #toasts{position:fixed;inset:auto 14px 14px auto;margin:0;padding:0;border:0;background:none;color:inherit;width:min(360px,calc(100vw - 28px));overflow:visible}#toasts>div{display:flex;gap:8px;align-items:flex-start;background:var(--s);border:1px solid var(--l2);border-radius:8px;padding:10px 12px;margin-top:8px;box-shadow:0 6px 24px #000a}#toasts span{flex:1;overflow-wrap:anywhere}#toasts>div[data-keep]{flex-direction:column}.toast-actions{display:flex;gap:6px;flex-wrap:wrap}
+
+.safe{display:grid;gap:6px}.safe .row{flex-wrap:wrap}

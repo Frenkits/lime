@@ -31,6 +31,8 @@ let saved=new Map(),token=null,ready=false,loaded=true,unsafe=false,timer=0,queu
 const current=()=>new Map(holders().map(([id,h])=>[id,h.files||{}]));
 const size=()=>holders().reduce((n,[,h])=>n+Object.values(h.files||{}).reduce((m,t)=>m+t.length,0),0);
 const persist=()=>{if(stale||!loaded)return false;
+// La cartella di sicurezza aspetta questo segnale per sapere che c'è qualcosa di nuovo.
+emit('saved');
 S.$seq=(S.$seq||0)+1;
 if(!(ready&&size()>LIMIT)){delete S.$big;if(write(false)){unsafe=false;later();return true}if(!ready)return full()}
 S.$big=token;const c=changes(saved,current());S.$pending={put:c.put,del:c.del};

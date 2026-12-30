@@ -125,12 +125,13 @@ const commitChanges=oid=>task(async r=>{const{commit:c}=await lib.git.readCommit
 const headFiles=id=>{const p=queue.then(async()=>{await loadLib();if(id!==S.project.id||!S.git)return null;const r=repo(),h=await head(r);return h?readFiles(r,h):null});queue=p.catch(()=>{});return p};
 
 // Per la copia di tutto: la cartella .git di un progetto, file per file.
-const inQueue=work=>{working++;const p=queue.then(async()=>{await loadLib();return work()}).finally(()=>working--);queue=p.catch(()=>{});return p};
+// Con "quiet" (copie automatiche, sola lettura) non si blocca il cambio di progetto.
+const inQueue=(work,quiet)=>{if(!quiet)working++;const p=queue.then(async()=>{await loadLib();return work()}).finally(()=>{if(!quiet)working--});queue=p.catch(()=>{});return p};
 const fsOf=(id,wipe)=>{if(wipe||!repos.has(id))repos.set(id,new lib.FS(dbName(id),{wipe:!!wipe}));return repos.get(id)};
 const toText=bytes=>{let s='';for(let i=0;i<bytes.length;i+=32768)s+=String.fromCharCode(...bytes.subarray(i,i+32768));return btoa(s)};
-const dumpRepo=id=>inQueue(async()=>{const fs=fsOf(id).promises,out={};
+const dumpRepo=(id,quiet)=>inQueue(async()=>{const fs=fsOf(id).promises,out={};
 const walk=async dir=>{for(const name of await fs.readdir(dir)){const path=dir+'/'+name;if((await fs.stat(path)).isDirectory())await walk(path);else out[path.slice('/repo/.git/'.length)]=toText(await fs.readFile(path))}};
-await walk('/repo/.git');return out});
+await walk('/repo/.git');return out},quiet);
 const restoreRepo=(id,files)=>inQueue(async()=>{const all=Object.entries(files);if(!Object.hasOwn(files,'HEAD'))throw new Error('cronologia incompleta');
 for(const[path]of all)if(!/^[\w.@+-]+(\/[\w.@+-]+)*$/.test(path)&&!/^refs\/(heads|remotes|tags)\//.test(path)||path.split('/').some(x=>x==='..'||x==='.'||!x))throw new Error('percorso non valido');
 const fs=fsOf(id,true).promises,made=new Set();

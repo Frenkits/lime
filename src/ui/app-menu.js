@@ -2,10 +2,12 @@ import {el,row,modal,close} from './components.js';
 import {exportProject,importProject} from '../storage/transfer.js';
 import {saveAll,restoreFile} from '../storage/backup.js';
 import {version,checkUpdate,canInstall,install} from '../core/pwa.js';
+import {folderBox} from '../storage/safe-folder.js';
 function appMenu(){const f=el('input',''),status=el('small','Versione '+version);f.type='file';f.accept='.json';
 f.onchange=()=>{if(f.files[0]){close();importProject(f.files[0])}};
 const copy=el('input','');copy.type='file';copy.accept='.json';copy.onchange=()=>{if(copy.files[0]){close();restoreFile(copy.files[0])}};
 modal(el('small','Esporta il progetto aperto, o importane uno come nuovo progetto'),row(el('button','Esporta progetto',exportProject)),f,
 el('small','Tutti i progetti con snapshot e cronologia Git, più i plugin. Senza chiavi e token.'),row(el('button','Salva una copia di tutto',()=>{close();saveAll()},'p'),el('button','Ripristina una copia',()=>copy.click())),
+folderBox(),
 status,row(el('button','Controlla aggiornamenti',async()=>{status.textContent=await checkUpdate()}),...(canInstall()?[el('button','Installa LIME',install)]:[]),el('button','Chiudi',close)))}
 export {appMenu};
