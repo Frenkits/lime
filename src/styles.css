@@ -8,7 +8,7 @@ header b{font:600 20px 'Chakra Petch',sans-serif;color:var(--l);margin-right:4px
 main{flex:1;display:flex;min-height:0}aside{width:var(--sw);flex:none;background:var(--s);overflow:auto;border-right:1px solid var(--line);resize:horizontal}
 aside>div{padding:8px;display:grid;grid-template-columns:minmax(0,1fr);gap:6px}section{flex:1;display:flex;flex-direction:column;min-width:0}
 .on{color:var(--l);border-color:var(--l2)}.row{display:flex;gap:4px}.row>:first-child{flex:1;text-align:left;min-width:0}
-#mon{flex:1;min-width:0}#mon[hidden],#ed.mon>#ln,#ed.mon>#wr{display:none}.monaco-editor textarea:focus-visible{outline:none}
+#mon{flex:1;min-width:0}#ed{position:relative}.edmini{position:absolute;right:18px;bottom:6px;z-index:5;display:flex;gap:3px;opacity:.75}.edmini:hover,.edmini:focus-within{opacity:1}.edmini[hidden],#ed:not(.mon)>.edmini{display:none}.edmini button{padding:1px 7px;font:12px/1.5 system-ui,sans-serif;background:var(--s)}#mon[hidden],#ed.mon>#ln,#ed.mon>#wr{display:none}.monaco-editor textarea:focus-visible{outline:none}
 #ed{flex:1;display:flex;min-height:80px;font:var(--fs)/1.6 'JetBrains Mono',monospace}
 #ln{margin:0;padding:10px 8px;color:var(--m);text-align:right;overflow:hidden;font:inherit}
 #wr{position:relative;flex:1}#hl,#code{position:absolute;inset:0;margin:0;padding:10px;font:inherit;white-space:pre;overflow:auto;border:0;tab-size:2}

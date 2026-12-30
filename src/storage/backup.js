@@ -36,7 +36,7 @@ const map=Object.fromEntries(Object.entries(obj(r.map)).filter(([a,b])=>/^[0-9a-
 return{owner:r.owner,repo:r.repo,url:'https://github.com/'+r.owner+'/'+r.repo,private:!!r.private,initial:/^[0-9a-f]{40}$/.test(r.initial)?r.initial:'',map}}
 async function restoreProject(p,failed){const files=textFiles(p.files),name=str(p.name)?p.name:'Progetto';
 const autos=items(p.autos,a=>Array.isArray(a.steps),50).map(a=>({name:String(a.name||'Automazione').slice(0,60),trigger:Object.hasOwn(TRIG,a.trigger)?a.trigger:'manual',ext:str(a.ext)?a.ext.slice(0,20):'',on:false,steps:clean(a.steps)}));
-const set={...S.set};if(/^#[0-9a-f]{6}$/i.test(p.set?.accent))set.accent=p.set.accent;if(p.set?.size>=11&&p.set?.size<=24)set.size=+p.set.size;for(const k of['minimap','wrap'])if(typeof p.set?.[k]==='boolean')set[k]=p.set[k];
+const set={...S.set};if(/^#[0-9a-f]{6}$/i.test(p.set?.accent))set.accent=p.set.accent;if(p.set?.size>=11&&p.set?.size<=24)set.size=+p.set.size;if(['s','m','l'].includes(p.set?.miniSize))set.miniSize=p.set.miniSize;for(const k of['minimap','miniBlocks','wrap'])if(typeof p.set?.[k]==='boolean')set[k]=p.set[k];
 const data=newData(files,{autos,set,activity:items(p.activity,a=>str(a.text)&&str(a.e)&&typeof a.t==='number',200),log:[],
 runs:items(p.runs,r=>str(r.name)&&Array.isArray(r.lines),20).map(r=>({name:r.name,t:+r.t||0,status:String(r.status),lines:r.lines.map(String).slice(0,100)}))});
 const open=(Array.isArray(p.open)?p.open:[]).filter(n=>Object.hasOwn(files,n));if(open.length)data.open=open;if(Object.hasOwn(files,p.active))data.active=p.active;

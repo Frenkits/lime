@@ -5,7 +5,7 @@ import {TRIG,clean} from '../automation/config.js';
 import {restoreAll} from './backup.js';
 function exportProject(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({lime:1,name:S.project.name,files:S.files,autos:S.autos,set:S.set},null,2)],{type:'application/json'}));a.download=(S.project.name.replace(/[^\p{L}\p{N} _-]+/gu,'').trim()||'progetto-lime')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 // Solo valori validi: il file arriva da fuori.
-const style=s=>{const r={...S.set};if(/^#[0-9a-f]{6}$/i.test(s?.accent))r.accent=s.accent;if(s?.size>=11&&s?.size<=24)r.size=+s.size;for(const k of['minimap','wrap'])if(typeof s?.[k]==='boolean')r[k]=s[k];return r};
+const style=s=>{const r={...S.set};if(/^#[0-9a-f]{6}$/i.test(s?.accent))r.accent=s.accent;if(s?.size>=11&&s?.size<=24)r.size=+s.size;if(['s','m','l'].includes(s?.miniSize))r.miniSize=s.miniSize;for(const k of['minimap','miniBlocks','wrap'])if(typeof s?.[k]==='boolean')r[k]=s[k];return r};
 async function importProject(file){try{const d=JSON.parse(await file.text());
 if(d.limeBackup)return restoreAll(d);
 const files=Object.entries(d.files||{}).filter(([n,t])=>n!=='__proto__'&&typeof t==='string');

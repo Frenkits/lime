@@ -23,7 +23,7 @@ try:
     g.click('#btabs >> text=Terminale');g.fill('#cli','touch x.py');g.press('#cli','Enter');ok('file nuovo da terminale',g.evaluate("window.limeMonaco.editor.getModels().some(m=>m.uri.path==='/x.py'&&m.getLanguageId()==='python')"))
     g.fill('#cli','rm x.py');g.press('#cli','Enter');g.click('text=Conferma');ok('file eliminato',g.evaluate("!window.limeMonaco.editor.getModels().some(m=>m.uri.path==='/x.py')"))
     g.click('#views >> text=Cerca');g.fill('#side input','somma');g.locator('#side button >> text=main.js:1').click();g.wait_for_selector('#mon .selected-text',state='attached');ok('salto dalla ricerca',1)
-    g.click('#views >> text=Stile');g.click('text=Minimappa');g.wait_for_selector('#mon .minimap canvas');ok('minimappa',1)
+    g.click('#views >> text=Stile');m=g.get_by_label('Minimappa',exact=True);on_=lambda:g.wait_for_function("(document.querySelector('#mon .minimap')?.offsetWidth||0)>0");on_();ok('minimappa accesa di serie',m.is_checked());m.uncheck();g.wait_for_function("!(document.querySelector('#mon .minimap')?.offsetWidth)");ok('minimappa spenta',1);g.get_by_label('Minimappa',exact=True).check();on_();ok('minimappa',1)
     g.screenshot(path='/tmp/monaco.png')
     c.set_offline(True);g.reload();g.wait_for_selector('#ed.mon .monaco-editor',timeout=20000);ok('offline',1)
     E=[x for x in E if x not in('somme is not defined','Canceled')];ok('nessun altro errore in console',not E or print(E))

@@ -121,6 +121,9 @@ const discard=name=>task(async r=>{const old=await readFiles(r,await head(r)),fi
 if(Object.hasOwn(old,name))files[name]=old[name];else delete files[name];setFiles(files,'Prima di annullare '+name);emit('git:changed')});
 const commitChanges=oid=>task(async r=>{const{commit:c}=await lib.git.readCommit({...r,oid});return changesBetween(await readFiles(r,c.parent[0]),await readFiles(r,oid))},{write:false});
 
+// I file dell'ultimo commit, per i segni nella mini-mappa. Sola lettura: non blocca il cambio di progetto.
+const headFiles=id=>{const p=queue.then(async()=>{await loadLib();if(id!==S.project.id||!S.git)return null;const r=repo(),h=await head(r);return h?readFiles(r,h):null});queue=p.catch(()=>{});return p};
+
 // Per la copia di tutto: la cartella .git di un progetto, file per file.
 const inQueue=work=>{working++;const p=queue.then(async()=>{await loadLib();return work()}).finally(()=>working--);queue=p.catch(()=>{});return p};
 const fsOf=(id,wipe)=>{if(wipe||!repos.has(id))repos.set(id,new lib.FS(dbName(id),{wipe:!!wipe}));return repos.get(id)};
@@ -140,4 +143,4 @@ await fs.flush()});
 // Per il collegamento con GitHub.
 const internals=()=>({git:lib.git,head,branchName,readFiles,writeTree,mustBeClean,mergeInto});
 
-export {dumpRepo,restoreRepo,task,internals,init,status,stage,commit,createBranch,checkout,deleteBranch,merge,abortMerge,discard,commitChanges,changesBetween,gitBusy,forget};
+export {headFiles,dumpRepo,restoreRepo,task,internals,init,status,stage,commit,createBranch,checkout,deleteBranch,merge,abortMerge,discard,commitChanges,changesBetween,gitBusy,forget};
