@@ -56,13 +56,20 @@ const canvas=el('canvas','');canvas.tabIndex=0;canvas.ariaLabel='Mappa del proge
 const mini=el('canvas','',null,'arch-mini');mini.ariaLabel='Mini-mappa';
 ui_.note=div('arch-note');ui_.cover=div('arch-cover');ui_.details=div('arch-details');ui_.details.hidden=true;
 ui_.crumbs=div('arch-crumbs');ui_.legend=el('details','',null,'arch-legend');ui_.tip=div('arch-tip');ui_.tip.hidden=true;
-ui_.stage=div('arch-stage',canvas,mini,div('arch-top',ui_.crumbs,ui_.note),ui_.legend,ui_.tip,ui_.cover);
+ui_.stage=div('arch-stage',canvas,miniBox(mini),div('arch-top',ui_.crumbs,ui_.note),ui_.legend,ui_.tip,ui_.cover);
 const fold=el('button','',()=>{S.set.archStats=!S.set.archStats;persist();foldStats()},'fold');fold.id='arch-fold';ui_.fold=fold;
 ui_.info=div('arch-info',fold,ui_.stats,ui_.status);
 root.append(modes,ui_.tools,ui_.info,div('arch-body',ui_.stage,ui_.details));foldStats();
 root.addEventListener('keydown',e=>{if(e.altKey&&e.key==='ArrowLeft'){e.preventDefault();step(-1)}else if(e.altKey&&e.key==='ArrowRight'){e.preventDefault();step(1)}else if(e.key==='Escape'){renderer.marked=new Set();renderer.mark(null);renderer.select(null)}});
 renderer=new Renderer(canvas,mini,{getAccent:()=>S.set.accent,onSelect:picked,onHover:tooltip,onOpen:n=>{if(n.type==='folder'){choices.set(n.id,!n.open);show()}else if(n.path)openInEditor(n.path,n.line)}});
-ui_.canvas=canvas;ui_.mini=mini}
+ui_.canvas=canvas;ui_.mini=mini;miniState()}
+// Mini-mappa: tre grandezze, oppure nascosta. La scelta si ricorda.
+const SIZES={s:'piccola',m:'media',l:'grande'};
+function miniBox(mini){ui_.miniSize=el('button','⤢',()=>{const k=Object.keys(SIZES),now=Object.hasOwn(SIZES,S.set.archMini)?S.set.archMini:'m';S.set.archMini=k[(k.indexOf(now)+1)%k.length];persist();miniState()});
+ui_.miniHide=el('button','',()=>{S.set.archMiniOff=!S.set.archMiniOff;persist();miniState()});ui_.miniBox=div('arch-minibox',div('arch-minibar',ui_.miniSize,ui_.miniHide),mini);return ui_.miniBox}
+function miniState(){const size=Object.hasOwn(SIZES,S.set.archMini)?S.set.archMini:'m',off=!!S.set.archMiniOff;ui_.stage.dataset.mini=off?'off':size;ui_.mini.hidden=ui_.miniSize.hidden=off;
+ui_.miniSize.ariaLabel=ui_.miniSize.title='Grandezza della mini-mappa: '+SIZES[size]+' (premi per cambiare)';
+ui_.miniHide.textContent=off?'▣ Mini-mappa':'×';ui_.miniHide.ariaLabel=ui_.miniHide.title=off?'Mostra la mini-mappa':'Nascondi la mini-mappa';renderer.paint()}
 // Statistiche richiuse: restano Cicli e Salute, che si possono cliccare.
 function foldStats(){const min=!!S.set.archStats;ui_.info.classList.toggle('min',min);ui_.fold.textContent=min?'▸':'▾';ui_.fold.ariaLabel=ui_.fold.title=min?'Mostra tutte le statistiche':'Riduci le statistiche';ui_.fold.ariaExpanded=String(!min)}
 const marks=()=>renderer.marked.size?[...renderer.marked]:selected?[selected]:[];
@@ -144,7 +151,7 @@ else if(state.status==='error')title('Errore di analisi',el('p',state.error),el(
 else if(!g)title(NAME,el('p','Visualizza e comprendi l’architettura del tuo progetto.'),el('button','Analyze Project',()=>update(),'p'),...state.error?[el('small',state.error)]:[]);
 else if(g.stats.files===g.stats.unsupported)title('Nessun file supportato',el('p','Architecture Map legge JavaScript, TypeScript, Vue, HTML, CSS e JSON.'));
 else if(current&&!current.nodes.length)title('Niente da mostrare',el('p',current.note||'Nessun elemento in questa vista: cambia modalità o filtri.'),el('button','Azzera filtri',()=>{filters=emptyFilters();drawSideArch();show()}));
-ui_.cover.replaceChildren(...cover);ui_.cover.hidden=!cover.length;ui_.tools.hidden=ui_.stats.hidden=ui_.legend.hidden=ui_.fold.hidden=!g;
+ui_.cover.replaceChildren(...cover);ui_.cover.hidden=!cover.length;ui_.miniBox.hidden=!g;if(g)miniState();ui_.tools.hidden=ui_.stats.hidden=ui_.legend.hidden=ui_.fold.hidden=!g;
 if(g){const s=g.stats;ui_.stats.replaceChildren(...[['File',s.files],['Cartelle',s.folders],['Funzioni',s.functions],['Classi',s.classes],['Dipendenze',s.dependencies],['Collegamenti',s.links]].map(([k,v])=>div('stat',el('b',String(v)),el('small',k))),
 (()=>{const b=el('button','',()=>{filters.cycles=!filters.cycles;if(filters.cycles)mode='files';drawSideArch();show()},'stat'+(s.cycles?' bad':'')+(filters.cycles?' on':''));b.title='Mostra solo le dipendenze circolari';b.append(el('b',String(s.cycles)),el('small','Cicli'));return b})(),
 div('stat',el('b',Object.keys(s.languages).join(', ')||'—'),el('small','Linguaggi')),(()=>{const b=el('button','',()=>showPanel('health'),'stat');b.append(el('b',g.health.score===null?'—':g.health.score+'/100'),el('small','Salute'));return b})())}

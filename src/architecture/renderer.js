@@ -34,16 +34,18 @@ ctx.globalAlpha=1}
 export function bounds(nodes,pos){const xs=[],ys=[];for(const n of nodes){const p=pos[n.id];if(p){xs.push(p[0]);ys.push(p[1])}}
 return xs.length?[xs.reduce((a,b)=>Math.min(a,b))-70,ys.reduce((a,b)=>Math.min(a,b))-70,xs.reduce((a,b)=>Math.max(a,b))+70,ys.reduce((a,b)=>Math.max(a,b))+70]:[-100,-100,100,100]}
 export class Renderer{
-constructor(canvas,mini,{onSelect,onOpen,onMove,onHover,getAccent}){Object.assign(this,{canvas,mini,onSelect,onOpen,onMove,onHover,getAccent});this.marked=new Set();this.highlight=null;this.tint=null;this.view={nodes:[],edges:[]};this.pos={};this.k=1;this.tx=0;this.ty=0;this.selected=null;this.found=null;this.pointers=new Map();this.frame=0;
+constructor(canvas,mini,{onSelect,onOpen,onMove,onHover,getAccent}){Object.assign(this,{canvas,mini,onSelect,onOpen,onMove,onHover,getAccent});this.marked=new Set();this.highlight=null;this.tint=null;this.view={nodes:[],edges:[]};this.pos={};this.k=1;this.tx=0;this.ty=0;this.selected=null;this.found=null;this.pointers=new Map();this.frame=0;this.moves=0;this.dots=null;
 canvas.addEventListener('pointerdown',e=>this.down(e));canvas.addEventListener('pointermove',e=>this.move(e));canvas.addEventListener('pointerup',e=>this.up(e));canvas.addEventListener('pointercancel',e=>this.up(e));canvas.addEventListener('pointerleave',()=>this.onHover?.(null));
 canvas.addEventListener('wheel',e=>{e.preventDefault();this.zoom(Math.exp(-e.deltaY*.0015),e.offsetX,e.offsetY)},{passive:false});
 canvas.addEventListener('dblclick',e=>{const n=this.hit(e.offsetX,e.offsetY);if(n)this.onOpen(n)});
 canvas.addEventListener('keydown',e=>{const d={ArrowLeft:[60,0],ArrowRight:[-60,0],ArrowUp:[0,60],ArrowDown:[0,-60]}[e.key];if(d){this.tx+=d[0];this.ty+=d[1]}else if(e.key==='+'||e.key==='=')this.zoom(1.2);else if(e.key==='-')this.zoom(1/1.2);else if(e.key==='0')this.fit();else return;e.preventDefault();this.paint()});
-const jump=e=>{if(!this.map)return;const{b,s,ox,oy}=this.map,x=(e.offsetX-ox)/s+b[0],y=(e.offsetY-oy)/s+b[1];this.tx=canvas.clientWidth/2-x*this.k;this.ty=canvas.clientHeight/2-y*this.k;this.paint()};
+const jump=e=>{if(!this.map)return;const{b,s,ox,oy}=this.map,x=(e.offsetX-ox)/s+b[0],y=(e.offsetY-oy)/s+b[1];this.moved=true;this.tx=canvas.clientWidth/2-x*this.k;this.ty=canvas.clientHeight/2-y*this.k;this.paint()};
+// La rotellina sulla mini-mappa fa lo zoom attorno al punto indicato.
+mini.addEventListener('wheel',e=>{e.preventDefault();this.zoom(Math.exp(-e.deltaY*.0015));jump(e)},{passive:false});
 mini.addEventListener('pointerdown',e=>{mini.setPointerCapture(e.pointerId);jump(e)});mini.addEventListener('pointermove',e=>e.buttons&&jump(e));
 this.observer=new ResizeObserver(()=>{const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;if(this.size&&!this.moved)this.fit();else if(this.size){this.tx+=(w-this.size[0])/2;this.ty+=(h-this.size[1])/2}else if(this.pending)this.fit();this.size=[w,h];this.paint()});this.observer.observe(canvas)}
 mark(ids){this.highlight=ids?.length?new Set(ids):null;this.paint()}
-set(view,pos,{keep=false}={}){this.view=view;this.pos=pos;this.byId=new Map(view.nodes.map(n=>[n.id,n]));for(const e of view.edges){const t=this.byId.get(e.to);if(t)e.r=radius(t)+3}
+set(view,pos,{keep=false}={}){this.moves++;this.view=view;this.pos=pos;this.byId=new Map(view.nodes.map(n=>[n.id,n]));for(const e of view.edges){const t=this.byId.get(e.to);if(t)e.r=radius(t)+3}
 if(!this.byId.has(this.selected))this.selected=null;if(!keep)this.fit();this.select(this.selected,false)}
 select(id,notify=true){this.selected=id;this.near=null;if(id&&this.byId?.has(id)){this.near=new Set([id]);for(const e of this.view.edges){if(e.from===id)this.near.add(e.to);if(e.to===id)this.near.add(e.from)}}if(notify)this.onSelect(id);this.paint()}
 focus(id){const p=this.pos[id];if(!p)return false;this.k=Math.max(this.k,1);this.tx=this.canvas.clientWidth/2-p[0]*this.k;this.ty=this.canvas.clientHeight/2-p[1]*this.k;this.moved=true;this.select(id);return true}
@@ -55,7 +57,7 @@ if(this.pointers.size===1){const n=this.hit(e.offsetX,e.offsetY);this.drag={node
 move(e){const old=this.pointers.get(e.pointerId);if(!old){if(e.pointerType==='mouse')this.onHover?.(this.hit(e.offsetX,e.offsetY),e.offsetX,e.offsetY);return}const now=[e.offsetX,e.offsetY];
 if(this.pointers.size===2){const other=[...this.pointers].find(([id])=>id!==e.pointerId)[1],a=Math.hypot(old[0]-other[0],old[1]-other[1]),b=Math.hypot(now[0]-other[0],now[1]-other[1]);if(a)this.zoom(b/a,(now[0]+other[0])/2,(now[1]+other[1])/2);this.tx+=(now[0]-old[0])/2;this.ty+=(now[1]-old[1])/2}
 else if(this.drag){const d=this.drag;if(!d.moved&&Math.hypot(now[0]-d.x,now[1]-d.y)<5)return;d.moved=true;this.moved=true;
-if(d.node){const p=this.pos[d.node.id];p[0]+=(now[0]-old[0])/this.k;p[1]+=(now[1]-old[1])/this.k}else{this.tx+=now[0]-old[0];this.ty+=now[1]-old[1]}}
+if(d.node){this.moves++;const p=this.pos[d.node.id];p[0]+=(now[0]-old[0])/this.k;p[1]+=(now[1]-old[1])/this.k}else{this.tx+=now[0]-old[0];this.ty+=now[1]-old[1]}}
 this.pointers.set(e.pointerId,now);this.paint()}
 up(e){this.pointers.delete(e.pointerId);const d=this.drag;this.drag=null;if(!d)return;if(d.moved){if(d.node)this.onMove?.();return}
 const id=d.node?.id||null;this.highlight=null;
@@ -67,7 +69,23 @@ if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.ro
 const ctx=cv.getContext('2d'),c=colors(this.getAccent());ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);ctx.setTransform(dpr*this.k,0,0,dpr*this.k,dpr*this.tx,dpr*this.ty);
 const box=[-this.tx/this.k,-this.ty/this.k,(w-this.tx)/this.k,(h-this.ty)/this.k];
 draw(ctx,{...this.view,pos:this.pos,c,scale:this.k,selected:this.selected,near:this.near,marked:this.marked,highlight:this.highlight,found:this.found,box,tint:this.tint});this.minimap(c,box)}
-minimap(c,box){const m=this.mini,w=m.clientWidth,h=m.clientHeight;if(!w)return;m.width=w;m.height=h;const g=m.getContext('2d'),b=bounds(this.view.nodes,this.pos),s=Math.min(w/(b[2]-b[0]),h/(b[3]-b[1])),ox=(w-(b[2]-b[0])*s)/2,oy=(h-(b[3]-b[1])*s)/2;this.map={b,s,ox,oy};
-for(const n of this.view.nodes){const p=this.pos[n.id];if(!p)continue;g.fillStyle=n.cycle?c.cycle:c.nodes[n.type];g.fillRect(ox+(p[0]-b[0])*s-1,oy+(p[1]-b[1])*s-1,3,3)}
-g.strokeStyle=c.text;g.lineWidth=1;g.strokeRect(ox+(box[0]-b[0])*s,oy+(box[1]-b[1])*s,(box[2]-box[0])*s,(box[3]-box[1])*s)}
+// Mini-mappa: i punti stanno su un disegno a parte, rifatto solo se cambiano; spostandosi si ridisegna solo il riquadro.
+minimap(c,box){const m=this.mini,w=m.clientWidth,h=m.clientHeight;if(!w)return;const dpr=devicePixelRatio||1,W=Math.round(w*dpr),H=Math.round(h*dpr);
+const key=[this.view,this.pos,this.found,this.tint,this.selected,this.marked,this.moves,W,H,this.getAccent()];
+if(!this.dots||key.some((v,i)=>v!==this.dotsKey[i])){this.dotsKey=key;this.miniPoints(c,w,h,dpr,W,H)}
+if(m.width!==W||m.height!==H){m.width=W;m.height=H}const g=m.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);
+// La zona visibile resta sempre dentro i bordi, anche quando vedi più di tutta la mappa.
+const{b,s,ox,oy}=this.map,fit=(v,max)=>Math.max(1,Math.min(max-1,v)),span=(a,z,max)=>{let x=fit(a,max),y=fit(z,max);if(y-x<6){x=fit((x+y)/2-3,max-6);y=x+6}return[x,y]};
+const[x0,x1]=span(ox+(box[0]-b[0])*s,ox+(box[2]-b[0])*s,w),[y0,y1]=span(oy+(box[1]-b[1])*s,oy+(box[3]-b[1])*s,h);
+// Tinta sotto i punti (non ne cambia il colore), poi i punti già pronti, poi il bordo.
+g.fillStyle=this.getAccent();g.globalAlpha=.14;g.fillRect(x0,y0,x1-x0,y1-y0);g.globalAlpha=1;g.setTransform(1,0,0,1,0,0);g.drawImage(this.dots,0,0);g.setTransform(dpr,0,0,dpr,0,0);g.strokeStyle=this.getAccent();g.lineWidth=1.5;g.strokeRect(x0,y0,x1-x0,y1-y0);this.view_box=[x0,y0,x1,y1]}
+miniPoints(c,w,h,dpr,W,H){const d=this.dots??=document.createElement('canvas');d.width=W;d.height=H;const g=d.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);
+const b=bounds(this.view.nodes,this.pos),s=Math.min(w/(b[2]-b[0]),h/(b[3]-b[1])),ox=(w-(b[2]-b[0])*s)/2,oy=(h-(b[3]-b[1])*s)/2;this.map={b,s,ox,oy};
+const at=n=>{const p=this.pos[n.id];return p&&[ox+(p[0]-b[0])*s,oy+(p[1]-b[1])*s]},r=this.view.nodes.length>300?1.5:2.8,special=[];
+for(const n of this.view.nodes){const p=at(n);if(!p)continue;const q=n.type==='folder'?r*1.6:r;g.fillStyle=this.tint?this.tint(n):n.cycle?c.cycle:c.nodes[n.type];g.fillRect(p[0]-q,p[1]-q,q*2,q*2);
+if(this.found?.has(n.id)||n.id===this.selected||this.marked.has(n.id))special.push([n,p])}
+// Prima i risultati della ricerca, poi la selezione: la selezione resta sempre sopra.
+const ring=(p,color,radius)=>{g.beginPath();g.arc(p[0],p[1],radius,0,Math.PI*2);g.strokeStyle=color;g.lineWidth=2;g.stroke()};
+for(const[n,p]of special)if(this.found?.has(n.id))ring(p,c.potential,r+3);
+for(const[n,p]of special)if(n.id===this.selected||this.marked.has(n.id))ring(p,c.text,r+5)}
 destroy(){this.observer.disconnect();cancelAnimationFrame(this.frame)}}
