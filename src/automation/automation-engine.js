@@ -27,7 +27,7 @@ if(typeof s==='string'){
 if(s==='snap'){snapshot(c.name);return say(c,'snapshot creato')}
 if(!has)return say(c,'nessun file su cui lavorare');
 if(s==='check'){const e=check(n);if(e){c.errors.push(e);note('Problemi',e);say(c,e)}else say(c,e===null?n+': sintassi non verificabile qui, usa Esegui.':n+': sintassi corretta.')}
-else if(s==='run'){const page=pageFor(n),e=await run(page,{temporary:c.auto});c.errors.push(...e);say(c,'eseguito '+page+(page!==n?' (la pagina che usa '+n+')':'')+(e.length?': '+e.join('; '):''))}
+else if(s==='run'){const page=pageFor(n),e=await run(page,{temporary:c.auto});c.errors.push(...e);if(e.skipped)say(c,'prova di '+page+' saltata per non disturbare il programma aperto (premi Ferma e salva di nuovo per farla)');else say(c,'eseguito '+page+(page!==n?' (la pagina che usa '+n+')':'')+(e.length?': '+e.join('; '):''))}
 else if(s==='fix'){if(c.errors.length)await useAi(c,'Correggi in '+n+': '+c.errors.join('; '),'debug')}
 else if(s==='review')await useAi(c,'Rivedi '+n+' e proponi miglioramenti','review');return}
 if(s.t==='if'){const yes=test(c,s.cond);return list(c,yes?s.then:s.else)}

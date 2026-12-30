@@ -1,5 +1,5 @@
 import {S,persist,ui,out} from './core/state.js';
-import {stop} from './automation/execution-engine.js';
+import {stop,clearData} from './automation/execution-engine.js';
 import {note} from './ui/notifications.js';
 import {$} from './ui/components.js';
 import {paint,scroll} from './editor/syntax.js';
@@ -17,6 +17,7 @@ import {setSample} from './ai/adapters/claude-page.js';
 import {showAi,startAiUi} from './ui/ai-settings.js';
 import {addProvider,testProvider,find} from './ai/core/provider-manager.js';
 import {appMenu} from './ui/app-menu.js';
+import {saveAll} from './storage/backup.js';
 import {toggleSide,startShell} from './ui/shell.js';
 import {startPwa} from './core/pwa.js';
 import {startMonaco,action} from './editor/monaco.js';
@@ -33,7 +34,7 @@ onkeydown=e=>{if(!(e.ctrlKey||e.metaKey))return;const k=e.key.toLowerCase();if(k
 let past=[],at=0;try{past=JSON.parse(sessionStorage.getItem('lime-cli'))||[]}catch{}at=past.length;
 $('cli').onkeydown=e=>{const i=e.target;if(e.key==='Enter'){e.preventDefault();const v=i.value;if(v.trim()){if(past.at(-1)!==v)past.push(v);past=past.slice(-50);try{sessionStorage.setItem('lime-cli',JSON.stringify(past))}catch{}}at=past.length;term(v);i.value=''}
 else if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();at=Math.max(0,Math.min(past.length,at+(e.key==='ArrowUp'?-1:1)));i.value=past[at]??''}};$('bsave').onclick=save;$('brun').onclick=exec;
-const halt=()=>{if(!out.frame)return;stop();note('Console','Programma fermato.')};$('bstop').onclick=halt;on('run:changed',()=>{$('bstop').hidden=!out.frame});register('Esegui','Ferma il programma',halt);$('bcmd').onclick=palette;
+const halt=()=>{if(!out.frame)return;stop();note('Console','Programma fermato.')};$('bstop').onclick=halt;on('run:changed',()=>{$('bstop').hidden=!out.frame});register('Esegui','Ferma il programma',halt);register('Esegui','Cancella i dati salvati dall’anteprima',clearData);$('bcmd').onclick=palette;
 $('grip').onpointerdown=e=>{const g=e.target;g.setPointerCapture(e.pointerId);g.onpointermove=m=>document.documentElement.style.setProperty('--bh',Math.max(90,Math.min(innerHeight*.7,innerHeight-m.clientY))+'px');g.onpointerup=()=>g.onpointermove=null};
 setInterval(()=>fire('timer',S.active),300000);
 const theme=c=>()=>{S.set.accent=c;render()};
@@ -50,7 +51,7 @@ $('bcc').onclick=()=>show($('center').hidden);
 register('Progetto','Nuovo progetto',newProject);register('Progetto','Gestisci progetti',manage);register('Git','Apri pannello Git',go(openGit));register('Git','Push su GitHub',go(gitQuick('push')));register('Git','Pull da GitHub',go(gitQuick('pull')));register('Vista','Apri Architecture Map',go(()=>{ui.view='Architecture Map';toggleSide(true);side()}));register('Plugin','Gestisci plugin',go(()=>{ui.view='Plugin';toggleSide(true);side()}));
 // Solo per i test: tempo massimo ridotto.
 if(new URLSearchParams(location.search).has('fastplugin'))setLimit(2000);
-startShell();startProjects();render();archive();emit('project:opened',S.project.name);$('bapp').onclick=appMenu;register('App','Impostazioni, esporta e aggiornamenti',appMenu);
+startShell();startProjects();render();archive();emit('project:opened',S.project.name);$('bapp').onclick=appMenu;register('App','Impostazioni, esporta e aggiornamenti',appMenu);register('App','Salva una copia di tutto',saveAll);
 startAiUi();
 for(const[n,id,k]of[['Trova','actions.find','Ctrl+F'],['Sostituisci','editor.action.startFindReplaceAction','Ctrl+H'],['Formatta documento','editor.action.formatDocument','Shift+Alt+F'],['Vai al simbolo','editor.action.quickOutline','Ctrl+Shift+O'],['Vai alla riga','editor.action.gotoLine','Ctrl+G'],['Rinomina simbolo','editor.action.rename','F2']])register('Editor',n,go(action(id)),k);
 startMonaco({save,palette});

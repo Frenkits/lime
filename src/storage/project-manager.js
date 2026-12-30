@@ -9,7 +9,7 @@ import {resetPreview} from '../automation/execution-engine.js';
 import {gitBusy,forget} from '../git/repo.js';
 import {forgetArchitecture} from '../architecture/client.js';
 import {pluginBusy} from '../plugins/host.js';
-const KEYS=['files','open','active','autos','snaps','activity','set','log','git','runs'];
+const KEYS=['files','open','active','autos','snaps','activity','set','log','git','runs','previewData'];
 const TEMPLATES={
 'Sito web':{'index.html':'<link rel="stylesheet" href="style.css">\n<h1>Ciao</h1>\n<script src="main.js"><\/script>\n','style.css':'body { font-family: sans-serif; }\n','main.js':"console.log('Pronto');\n"},
 'Script JavaScript':{'main.js':"console.log('Pronto');\n"},
@@ -22,7 +22,7 @@ return{files:{...files},open:first?[first]:[],active:first,autos:[guardian()],sn
 // Cambiare progetto mentre AI o automazioni scrivono mescolerebbe i file: prima si aspetta.
 function whenFree(go){if(isBusy()||autoRunning()||gitBusy()||pluginBusy()){emit('notice','Attendi la fine dell’operazione in corso (AI, automazione, Git o plugin) prima di cambiare progetto.');return render()}
 if(pending())return confirmBox('La proposta AI non ancora applicata verrà scartata. Continuare?',()=>{discard();go()});go()}
-function load(id){const{name,data}=S.projects[id];delete S.projects[id];S.project={id,name};Object.assign(S,{git:null,runs:[]},data);
+function load(id){const{name,data}=S.projects[id];delete S.projects[id];S.project={id,name};Object.assign(S,{git:null,runs:[],previewData:{}},data);
 for(const k in out)k==='frame'?out.frame=null:out[k]=[];resetPreview();emit('project:switched');render();emit('project:opened',name)}
 function switchTo(id){if(!Object.hasOwn(S.projects,id))return;whenFree(()=>{S.projects[S.project.id]={name:S.project.name,data:pack()};load(id)})}
 // Aggiunge e apre un progetto. Se la memoria del browser è piena non cambia nulla.
@@ -51,4 +51,7 @@ row(el('button','Chiudi',close),el('button','Nuovo progetto',newProject,'p')))}
 function drawProjects(){const s=$('project');s.replaceChildren(...list().map(p=>new Option(p.name,p.id)),new Option('+ Nuovo progetto…','+new'),new Option('Gestisci progetti…','+manage'));
 s.value=S.project.id;document.title=S.project.name+' · LIME'}
 function startProjects(){$('project').onchange=e=>{const v=e.target.value;e.target.value=S.project.id;v==='+new'?newProject():v==='+manage'?manage():switchTo(v)};drawProjects()}
-export {list,newData,addProject,switchTo,newProject,manage,drawProjects,startProjects};
+// Per la copia di tutto: leggere un progetto e aggiungerne uno senza aprirlo.
+const dataOf=id=>id===S.project.id?pack():S.projects[id].data;
+function adopt(id,name,data){S.projects[id]={name:uniqueName(name),data};if(persist())return true;delete S.projects[id];return false}
+export {dataOf,adopt,list,newData,addProject,switchTo,newProject,manage,drawProjects,startProjects};

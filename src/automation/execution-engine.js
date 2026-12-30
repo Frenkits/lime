@@ -1,8 +1,9 @@
-import {S,ui,out} from '../core/state.js';
+import {S,ui,out,persist} from '../core/state.js';
 import {$,el} from '../ui/components.js';
 import {note} from '../ui/notifications.js';
 import {bottom,emit} from '../core/event-bus.js';
 import {isModule,resolve,url,linker,usesPage,bundleUrl} from './modules.js';
+import {setup,accept} from './preview.js';
 let heard=null;
 function check(n){const t=S.files[n];if(/^\s*(import|export)\b/m.test(t))return null;try{if(n.endsWith('.json'))JSON.parse(t);else if(n.endsWith('.js'))new Function(t);else return null}catch(e){return e.name==='SyntaxError'?n+': '+e.message:null}return ''}
 // Trasforma la pagina (o il file .js) in un documento che si può avviare da solo.
@@ -22,8 +23,8 @@ const imports=Object.keys(link.map).length?'<script type="importmap">'+JSON.stri
 return{code:imports+code,used:link.used,missing:[...link.missing]}}
 // Il codice che raccoglie console ed errori. Al massimo 100 messaggi al secondo: un ciclo che scrive non sommerge LIME.
 const collect=target=>`(()=>{let T=0,C=0;const P=(e,m)=>{const t=Date.now();if(t-T>1000){T=t;C=0}if(++C<=100)${target}.postMessage({lime:1,e,m:String(m).slice(0,5000)}${target==='parent'?",'*'":''});else if(C===101)${target}.postMessage({lime:1,e:0,m:'… troppi messaggi: ne mostro solo una parte.'}${target==='parent'?",'*'":''})};self.limeReport=P;console.log=console.warn=console.error=(...a)=>P(0,a.join(' '));onerror=m=>{P(1,m)};onunhandledrejection=e=>P(1,e.reason)})();`;
-const hook='<script>'+collect('parent')+'<\/script>';
 const json=v=>JSON.stringify(v).replace(/</g,'\\u003c');
+const hook=()=>'<script>'+collect('parent')+'('+setup+')('+json(S.previewData||{})+')<\/script>';
 // Un .js che non usa la pagina gira in un Worker dentro il riquadro isolato: un ciclo infinito resta lì e si può chiudere.
 function inWorker(n,page){if(!n.endsWith('.js')||page.missing.length||[...page.used].some(f=>f.endsWith('.js')&&usesPage(S.files[f])))return null;
 const source=S.files[n],module=isModule(source)||/\bimport\s*\(/.test(source);let body=source;
@@ -32,15 +33,26 @@ return '<script>const w=new Worker(URL.createObjectURL(new Blob(['+json(collect(
 // La pagina del progetto che carica il file, se c'è (index.html per prima).
 function pageFor(n){if(!n.endsWith('.js'))return n;const pages=Object.keys(S.files).filter(f=>f.endsWith('.html')).sort((a,b)=>(b==='index.html')-(a==='index.html'));return pages.find(h=>build(h).used.has(n))||n}
 function stop(){removeEventListener('message',heard);$('prev')?.replaceChildren();out.frame=null;emit('run:changed')}
-// "temporary": prove avviate da sole (Guardiano); il riquadro si chiude dopo qualche secondo.
+// "temporary": prove avviate da sole (Guardiano). Girano in un riquadro nascosto: non cambiano scheda,
+// non toccano l'Anteprima, non fermano il tuo programma e non modificano i dati salvati dalla pagina.
 function run(n=S.active,{temporary=false}={}){return new Promise(done=>{if(!/\.(js|html)$/.test(n)){note('Console','Posso eseguire solo file .js e .html.');return done([])}
-const page=build(n),worker=inWorker(n,page),fr=el('iframe',''),errs=[];errs.used=page.used;fr.sandbox='allow-scripts';fr.title='Anteprima';
+const page=build(n),worker=inWorker(n,page),fr=el('iframe',''),errs=[];errs.used=page.used;
+// Chrome fa girare insieme tutti i riquadri isolati: una prova in ciclo infinito fermerebbe anche il tuo programma.
+// Il Worker ha invece un processo di lavoro suo.
+if(temporary&&!worker&&out.frame){errs.skipped=true;return done(errs)}fr.title=temporary?'Prova automatica':'Anteprima';
+fr.sandbox=temporary?'allow-scripts':'allow-scripts allow-modals allow-forms';
 const problem=m=>{errs.push(m);if(errs.length<=50)note('Problemi',m)};
-const hear=e=>{if(e.source!==fr.contentWindow||!e.data?.lime)return;const m=String(e.data.m);if(e.data.e)problem(n+': '+m);else note('Console',m)};
-removeEventListener('message',heard);$('prev')?.replaceChildren();heard=hear;addEventListener('message',hear);fr.srcdoc=hook+(worker??page.code);ui.tab=n.endsWith('.html')?'Anteprima':'Console';out.frame=fr;bottom();emit('run:changed');
+let full=false;
+const hear=e=>{if(e.source!==fr.contentWindow||!e.data?.lime)return;
+if(e.data.lime===2){if(temporary)return;const d=accept(e.data.data);if(d){S.previewData=d;persist()}else if(!full){full=true;note('Console','La pagina salva troppi dati in localStorage: non li conservo.')}return}
+const m=String(e.data.m);if(e.data.e)problem(n+': '+m);else note('Console',(temporary?'prova · ':'')+m)};
+addEventListener('message',hear);fr.srcdoc=hook()+(worker??page.code);
+if(temporary){fr.className='lime-test';fr.tabIndex=-1;fr.ariaHidden='true';fr.style.cssText='position:fixed;left:-10000px;top:0;width:800px;height:600px';document.body.append(fr)}
+else{removeEventListener('message',heard);$('prev')?.replaceChildren();heard=hear;ui.tab=n.endsWith('.html')?'Anteprima':'Console';out.frame=fr;bottom();emit('run:changed')}
 page.missing.forEach(problem);
-setTimeout(()=>{if(errs.length)note('Console','Esecuzione con '+errs.length+' errori: vedi Problemi.');done(errs);if(temporary)setTimeout(()=>{if(out.frame===fr)stop()},3000)},900)})}
+setTimeout(()=>{if(temporary){removeEventListener('message',hear);fr.remove()}if(errs.length)note('Console','Esecuzione con '+errs.length+' errori: vedi Problemi.');done(errs)},900)})}
+const clearData=()=>{S.previewData={};persist();note('Console','Dati salvati dall’anteprima cancellati.')};
 
 const resetPreview=()=>{stop()};
 
-export {heard,check,run,build,pageFor,stop,resetPreview};
+export {heard,check,run,build,pageFor,stop,clearData,resetPreview};

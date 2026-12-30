@@ -121,7 +121,23 @@ const discard=name=>task(async r=>{const old=await readFiles(r,await head(r)),fi
 if(Object.hasOwn(old,name))files[name]=old[name];else delete files[name];setFiles(files,'Prima di annullare '+name);emit('git:changed')});
 const commitChanges=oid=>task(async r=>{const{commit:c}=await lib.git.readCommit({...r,oid});return changesBetween(await readFiles(r,c.parent[0]),await readFiles(r,oid))},{write:false});
 
+// Per la copia di tutto: la cartella .git di un progetto, file per file.
+const inQueue=work=>{working++;const p=queue.then(async()=>{await loadLib();return work()}).finally(()=>working--);queue=p.catch(()=>{});return p};
+const fsOf=(id,wipe)=>{if(wipe||!repos.has(id))repos.set(id,new lib.FS(dbName(id),{wipe:!!wipe}));return repos.get(id)};
+const toText=bytes=>{let s='';for(let i=0;i<bytes.length;i+=32768)s+=String.fromCharCode(...bytes.subarray(i,i+32768));return btoa(s)};
+const dumpRepo=id=>inQueue(async()=>{const fs=fsOf(id).promises,out={};
+const walk=async dir=>{for(const name of await fs.readdir(dir)){const path=dir+'/'+name;if((await fs.stat(path)).isDirectory())await walk(path);else out[path.slice('/repo/.git/'.length)]=toText(await fs.readFile(path))}};
+await walk('/repo/.git');return out});
+const restoreRepo=(id,files)=>inQueue(async()=>{const all=Object.entries(files);if(!Object.hasOwn(files,'HEAD'))throw new Error('cronologia incompleta');
+for(const[path]of all)if(!/^[\w.@+-]+(\/[\w.@+-]+)*$/.test(path)&&!/^refs\/(heads|remotes|tags)\//.test(path)||path.split('/').some(x=>x==='..'||x==='.'||!x))throw new Error('percorso non valido');
+const fs=fsOf(id,true).promises,made=new Set();
+const mkdir=async d=>{if(made.has(d))return;await fs.mkdir(d).catch(()=>{});made.add(d)};
+await mkdir('/repo');await mkdir('/repo/.git');
+for(const[path,data]of all){const parts=path.split('/');let dir='/repo/.git';for(const x of parts.slice(0,-1)){dir+='/'+x;await mkdir(dir)}
+await fs.writeFile('/repo/.git/'+path,Uint8Array.from(atob(data),c=>c.charCodeAt(0)))}
+await fs.flush()});
+
 // Per il collegamento con GitHub.
 const internals=()=>({git:lib.git,head,branchName,readFiles,writeTree,mustBeClean,mergeInto});
 
-export {task,internals,init,status,stage,commit,createBranch,checkout,deleteBranch,merge,abortMerge,discard,commitChanges,changesBetween,gitBusy,forget};
+export {dumpRepo,restoreRepo,task,internals,init,status,stage,commit,createBranch,checkout,deleteBranch,merge,abortMerge,discard,commitChanges,changesBetween,gitBusy,forget};

@@ -224,8 +224,10 @@ lime.command('Saluta', async () => {
 - **File `.js`**: l'output di `console.log` compare in Console, gli errori in Problemi.
 - **File `.html`**: si vede in Anteprima. Gli script e i CSS del progetto richiamati dalla pagina vengono inclusi, anche con `type="module"`, `defer` o `async`. Funzionano gli `import` tra file del progetto (percorsi che iniziano con `./`, `../` o `/`); le librerie scritte solo per nome non sono incluse.
 - **Esegui** avvia il progetto: la pagina aperta, altrimenti `index.html`, altrimenti il file aperto. Se hai aperto un `.js` vedi la Console; la pagina è nella scheda Anteprima. Per eseguire solo il file aperto: **Comandi → Esegui il file aperto**.
+- In **Anteprima** funzionano `alert`, `confirm`, `prompt`, i moduli e `localStorage`. I dati di `localStorage` restano per progetto (**Comandi → Cancella i dati salvati dall'anteprima**) e la pagina non vede i dati di LIME. Non c'è un server: un modulo non gestito dalla pagina mostra in Console cosa avrebbe inviato.
+- Le prove automatiche girano in un riquadro nascosto: non cambiano scheda, non toccano l'Anteprima e non fermano il tuo programma. Per questo, mentre hai un programma aperto, la prova di una **pagina** viene saltata (la Console lo dice): premi **Ferma** e salva per farla.
 - **Ferma** (accanto a Esegui, o nei Comandi) chiude il programma in esecuzione, anche un ciclo infinito. I file `.js` che non usano la pagina girano in un Worker separato. **Limite:** per le pagine HTML (e i `.js` che usano la pagina), Chrome sul computer le tiene separate da LIME; con Firefox, Safari o sul telefono un ciclo infinito può bloccare l'app (in quel caso ricarica).
-- Le automazioni partite da sole (al salvataggio, a tempo) **chiedono prima di chiamare l'AI**, e le loro prove si chiudono dopo pochi secondi. Il passo **Esegui il file** prova la pagina che usa quel file.
+- Le automazioni partite da sole (al salvataggio, a tempo) **chiedono prima di chiamare l'AI**; le loro prove sono nascoste. Il passo **Esegui il file** prova la pagina che usa quel file.
 - Gli avvisi compaiono anche in un riquadro in basso a destra. La proposta AI non ancora applicata resta anche se ricarichi. Nel Terminale **freccia su e giù** richiamano i comandi.
 - Nell'Explorer, **✎** rinomina un file (gli `import` negli altri file non si aggiornano da soli).
 - Il codice gira in un riquadro isolato, senza accesso ai tuoi file o alle chiavi AI.
@@ -344,6 +346,7 @@ Nella palette scrivi per filtrare, scorri con le frecce e premi Invio. Contiene 
 
 - **Snapshot**: copie dei file, create a mano o prima di operazioni rischiose. Restano le ultime 15 per progetto. Le copie stanno in uno spazio a parte del browser (IndexedDB), così non riempiono la memoria usata per salvare i file.
 - **Esporta progetto** (menu App): salva nome, file, automazioni e stile del progetto aperto in un `.json`. Le chiavi non sono incluse.
+- **Salva una copia di tutto** (menu App): un solo file con tutti i progetti, i loro snapshot, la cronologia Git e i plugin. **Ripristina una copia** aggiunge quei progetti a quelli presenti, senza cancellarne nessuno; automazioni e plugin tornano in pausa. Non contiene chiavi API, token di GitHub, impostazioni dei provider né i dati salvati dall'Anteprima. Se nei tuoi file c'è una chiave scritta a mano, LIME ti avvisa.
 - **Importa**: crea un **nuovo** progetto, senza toccare quelli esistenti. Le automazioni importate arrivano in pausa.
 - **I dati stanno nel browser.** Cancellando i dati del sito li perdi: esporta spesso.
 - L'app online e quella locale hanno dati separati.
