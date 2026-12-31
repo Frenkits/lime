@@ -149,7 +149,7 @@ if(!names.length)title('Progetto vuoto',el('p','Crea o importa un file, poi torn
 else if(busy&&!g){const p=state.progress,bar=el('progress','');if(p){bar.max=p.total;bar.value=p.done}title('Analisi in corso',bar,el('p',p?p.done+' di '+p.total+' file · '+p.path:'Preparo l’analizzatore…'),el('button','Interrompi',stop))}
 else if(state.status==='error')title('Errore di analisi',el('p',state.error),el('button','Riprova',()=>update(),'p'));
 else if(!g)title(NAME,el('p','Visualizza e comprendi l’architettura del tuo progetto.'),el('button','Analyze Project',()=>update(),'p'),...state.error?[el('small',state.error)]:[]);
-else if(g.stats.files===g.stats.unsupported)title('Nessun file supportato',el('p','Architecture Map legge JavaScript, TypeScript, Vue, HTML, CSS e JSON.'));
+else if(g.stats.files===g.stats.unsupported)title('Nessun file supportato',el('p','Architecture Map legge JavaScript, TypeScript, Python, Vue, HTML, CSS e JSON.'));
 else if(current&&!current.nodes.length)title('Niente da mostrare',el('p',current.note||'Nessun elemento in questa vista: cambia modalità o filtri.'),el('button','Azzera filtri',()=>{filters=emptyFilters();drawSideArch();show()}));
 ui_.cover.replaceChildren(...cover);ui_.cover.hidden=!cover.length;ui_.miniBox.hidden=!g;if(g)miniState();ui_.tools.hidden=ui_.stats.hidden=ui_.legend.hidden=ui_.fold.hidden=!g;
 if(g){const s=g.stats;ui_.stats.replaceChildren(...[['File',s.files],['Cartelle',s.folders],['Funzioni',s.functions],['Classi',s.classes],['Dipendenze',s.dependencies],['Collegamenti',s.links]].map(([k,v])=>div('stat',el('b',String(v)),el('small',k))),

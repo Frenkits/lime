@@ -33,7 +33,7 @@ let to=route(task,agent);
 const pick=data?{seen:{},why:'dati della mappa'}:choose(files,{active:S.active,goal,task,scope:agent?.context==='file'?'file':S.ai.scope}),seen=pick.seen;
 const others=Object.keys(files).filter(n=>!Object.hasOwn(seen,n));
 const system='Sei LIME AI. '+(agent?.instructions||'')+FORMAT;
-const prompt='Obiettivo: '+goal+'\nFile attivo: '+S.active+(notes.length?'\nRisultati degli agenti precedenti:\n'+notes.join('\n'):'')+(data?'\nDati prodotti dall’analizzatore di Architecture Map (JSON): '+data:'\nProgetto (JSON nome:contenuto): '+JSON.stringify(seen)+(others.length?'\nAltri file del progetto, non inviati: '+others.slice(0,200).join(', '):''));
+const prompt='Obiettivo: '+goal+'\nFile attivo: '+S.active+(S.active.endsWith('.py')?'\nIl file è Python. Il codice gira nel browser con la sola libreria standard: niente pip, rete, interfacce grafiche o server.':'')+(notes.length?'\nRisultati degli agenti precedenti:\n'+notes.join('\n'):'')+(data?'\nDati prodotti dall’analizzatore di Architecture Map (JSON): '+data:'\nProgetto (JSON nome:contenuto): '+JSON.stringify(seen)+(others.length?'\nAltri file del progetto, non inviati: '+others.slice(0,200).join(', '):''));
 const size=tokens(system.length+prompt.length),expect=tokens((files[S.active]||'').length)+1024;
 const names=Object.keys(seen),what=data?pick.why:names.length+' file su '+Object.keys(files).length+', '+pick.why+(names.length&&names.length<=4?' ('+names.join(', ')+')':'');
 const limit=p=>p.models.find(m=>m.id===to.model)?.context,max=limit(find(to.id));

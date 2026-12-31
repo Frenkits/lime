@@ -14,7 +14,7 @@ colors:{'editor.background':'#080A09','editor.foreground':'#F1F5EF','editorCurso
 monaco.editor.setTheme('lime')}
 function modelFor(n){let m=models.get(n);if(m)return m;
 m=monaco.editor.createModel(S.files[n],lang(n),monaco.Uri.from({scheme:'file',path:'/'+n}));
-m.updateOptions({tabSize:2,insertSpaces:true});
+m.updateOptions({tabSize:lang(n)==='python'?4:2,insertSpaces:true});
 m.onDidChangeContent(()=>{if(syncing||!Object.hasOwn(S.files,n))return;S.files[n]=m.getValue();$('code').value=S.files[n];persist();emit('editor:changed',n)});
 models.set(n,m);return m}
 // Allinea Monaco ai file: schede, AI, snapshot, terminale e importazioni passano tutti da qui.
@@ -57,4 +57,6 @@ on('project:switched',()=>{if(!editor)return;editor.setModel(null);for(const m o
 on('panel:extra',o=>{if(ui.tab!=='Problemi'||!editor)return;
 for(const x of monaco.editor.getModelMarkers({}).filter(x=>x.severity>=monaco.MarkerSeverity.Warning)){const n=x.resource.path.slice(1);if(!Object.hasOwn(S.files,n))continue;
 o.append(el('pre',n+':'+x.startLineNumber+' '+x.message,()=>{S.active=n;if(!S.open.includes(n))S.open.push(n);emit('render');reveal(x.startLineNumber,x.startColumn,1)}))}});
-export {startMonaco,syncEditor,reveal,action,active};
+// Segna nell'editor gli errori trovati da LIME (per Python).
+function mark(n,list){const m=models.get(n);if(!monaco||!m)return;monaco.editor.setModelMarkers(m,'lime',list.map(e=>{const line=Math.min(m.getLineCount(),Math.max(1,e.line)),col=Math.max(1,Math.min(m.getLineMaxColumn(line)-1,e.column));return{severity:monaco.MarkerSeverity.Error,message:e.message,startLineNumber:line,startColumn:col,endLineNumber:line,endColumn:m.getLineMaxColumn(line)}}))}
+export {startMonaco,syncEditor,reveal,action,active,mark};

@@ -3,7 +3,7 @@ import {LANGUAGES,languageOf,extOf} from './parsers/index.js';
 import {empty} from './parsers/javascript.js';
 import {parseJSON} from './parsers/json.js';
 import {DEFAULT_EXCLUDE} from './config.js';
-export const VERSION=3;
+export const VERSION=4;
 export {DEFAULT_EXCLUDE};
 const MAX=600000;
 const glob=p=>new RegExp('^'+p.replace(/[.+^${}()|[\]\\]/g,'\\$&').replace(/\*/g,'[^/]*')+'$');

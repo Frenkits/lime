@@ -4,8 +4,12 @@ import {note} from '../ui/notifications.js';
 import {bottom,emit} from '../core/event-bus.js';
 import {isModule,resolve,url,linker,usesPage,bundleUrl} from './modules.js';
 import {setup,accept} from './preview.js';
+import {runPython} from '../python/run.js';
+import {checkPython} from '../python/runtime.js';
 let heard=null;
 function check(n){const t=S.files[n];if(/^\s*(import|export)\b/m.test(t))return null;try{if(n.endsWith('.json'))JSON.parse(t);else if(n.endsWith('.js'))new Function(t);else return null}catch(e){return e.name==='SyntaxError'?n+': '+e.message:null}return ''}
+// Come check, ma sa controllare anche i file Python (che si compilano senza eseguirli).
+async function checkFile(n){if(!n.endsWith('.py'))return check(n);const r=await checkPython(n,S.files[n]??'');return r===undefined?null:r?n+':'+r.line+' '+r.message:''}
 // Trasforma la pagina (o il file .js) in un documento che si può avviare da solo.
 function build(n){const link=linker(S.files),safe=s=>s.replace(/<\/script/gi,'<\\/script'),source=S.files[n]??'';
 const local=(spec)=>{if(/^([a-z][a-z0-9+.-]*:|\/\/)/i.test(spec))return null;const f=resolve(n,spec);return Object.hasOwn(S.files,f)?f:null};
@@ -32,10 +36,12 @@ if(module){const to=bundleUrl(S.files,n);if(!to)return null;body='import('+JSON.
 return '<script>const w=new Worker(URL.createObjectURL(new Blob(['+json(collect('self')+'\n'+body)+'],{type:"text/javascript"})));w.onmessage=m=>parent.postMessage(m.data,"*");w.onerror=x=>{x.preventDefault();self.limeReport(1,x.message||"errore nel codice")}<\/script>'}
 // La pagina del progetto che carica il file, se c'è (index.html per prima).
 function pageFor(n){if(!n.endsWith('.js'))return n;const pages=Object.keys(S.files).filter(f=>f.endsWith('.html')).sort((a,b)=>(b==='index.html')-(a==='index.html'));return pages.find(h=>build(h).used.has(n))||n}
-function stop(){removeEventListener('message',heard);$('prev')?.replaceChildren();out.frame=null;emit('run:changed')}
+function stop(){out.frame?.limeStop?.();removeEventListener('message',heard);$('prev')?.replaceChildren();out.frame=null;emit('run:changed')}
 // "temporary": prove avviate da sole (Guardiano). Girano in un riquadro nascosto: non cambiano scheda,
 // non toccano l'Anteprima, non fermano il tuo programma e non modificano i dati salvati dalla pagina.
-function run(n=S.active,{temporary=false}={}){return new Promise(done=>{if(!/\.(js|html)$/.test(n)){note('Console','Posso eseguire solo file .js e .html.');return done([])}
+function run(n=S.active,{temporary=false}={}){if(n.endsWith('.py')&&Object.hasOwn(S.files,n))return runPython(n,{temporary});
+return new Promise(done=>{if(!/\.(js|html)$/.test(n)){note('Console','Posso eseguire solo file .js, .html e .py.');return done([])}
+if(!temporary)out.frame?.limeStop?.();
 const page=build(n),worker=inWorker(n,page),fr=el('iframe',''),errs=[];errs.used=page.used;
 // Chrome fa girare insieme tutti i riquadri isolati: una prova in ciclo infinito fermerebbe anche il tuo programma.
 // Il Worker ha invece un processo di lavoro suo.
@@ -55,4 +61,4 @@ const clearData=()=>{S.previewData={};persist();note('Console','Dati salvati dal
 
 const resetPreview=()=>{stop()};
 
-export {heard,check,run,build,pageFor,stop,clearData,resetPreview};
+export {heard,check,checkFile,run,build,pageFor,stop,clearData,resetPreview};

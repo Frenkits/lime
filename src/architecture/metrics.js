@@ -2,7 +2,7 @@
 import {SYMBOL} from './style.js';
 export const LIMITS={fileLines:300,bigFile:600,fnLines:60,complexity:10,fanOut:10,fanIn:10};
 const DEP=/^(import|reexport|asset)$/,USE=/^(call|use|render|extends|implements)$/;
-const CODE=/^(JavaScript|TypeScript|Vue)$/;
+const CODE=/^(JavaScript|TypeScript|Vue|Python)$/;
 const clamp=x=>Math.max(0,Math.min(100,Math.round(x)));
 const folderOf=p=>p.includes('/')?p.slice(0,p.lastIndexOf('/')):'.';
 const push=(map,k,v)=>(map.get(k)||map.set(k,[]).get(k)).push(v);

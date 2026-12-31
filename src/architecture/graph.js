@@ -14,6 +14,13 @@ const ext=extOf(base);if(/^[mc]?jsx?$/.test(ext)){const stem=base.slice(0,-ext.l
 for(const e of TRY)if(files.has(base+'.'+e))return base+'.'+e;
 for(const e of TRY){const i=(base?base+'/':'')+'index.'+e;if(files.has(i))return i}
 return null}
+// Python: "a.b" è a/b.py oppure a/b/__init__.py; i punti iniziali partono dalla cartella del file.
+export function resolvePython(files,from,spec){const dots=spec.match(/^\.*/)[0].length,path=spec.slice(dots).replace(/\./g,'/');
+let bases=[dirOf(from),''];if(dots){const up=dirOf(from).split('/').filter(Boolean);if(dots-1>up.length)return null;bases=[up.slice(0,up.length-(dots-1)).join('/')]}
+for(const b of bases){const base=[b,path].filter(Boolean).join('/');for(const c of path?[base+'.py',base+'/__init__.py']:[(base?base+'/':'')+'__init__.py'])if(files.has(c))return c}
+return null}
+const subModule=(spec,name)=>spec+(spec.endsWith('.')?'':'.')+name;
+const STDLIB=new Set('abc argparse array ast asyncio base64 bisect builtins calendar collections contextlib copy csv dataclasses datetime decimal difflib enum fnmatch fractions functools gc getpass glob hashlib heapq hmac html http importlib inspect io itertools json logging math mimetypes numbers operator os pathlib pickle platform pprint queue random re secrets shlex shutil signal socket sqlite3 stat statistics string struct subprocess sys tempfile textwrap threading time timeit tkinter traceback types typing unicodedata unittest urllib uuid venv warnings weakref xml zipfile zlib zoneinfo __future__'.split(' '));
 // Componenti fortemente connesse (Tarjan senza ricorsione): ogni gruppo è una dipendenza circolare.
 export function cycles(ids,edges){const next=new Map(ids.map(i=>[i,[]]));for(const[a,b]of edges)next.get(a)?.push(b);
 const index=new Map(),low=new Map(),on=new Set(),stack=[],groups=[];let n=0;
@@ -52,6 +59,13 @@ const missing=(spec,why)=>node({id:'missing:'+spec,type:'unresolved',name:spec,w
 const targets=new Map(); // file|spec → destinazione
 for(const a of data.values()){const id='file:'+a.path;
 for(const im of a.imports){const spec=im.spec,flags={};if(im.lazy)flags.lazy=true;if(im.conditional)flags.conditional=true;if(im.kind==='type')flags.typeOnly=true;
+if(a.lang==='Python'){const path=resolvePython(files,a.path,spec),mods=im.names.map(n=>({n,p:resolvePython(files,a.path,subModule(spec,n.imported))})),link=(to,certainty,name)=>edge(id,to,'import',certainty,im.line,name,flags);
+for(const{n,p}of mods)if(p&&p!==a.path&&data.has(p))link('file:'+p,'verified',n.imported);
+if(path){targets.set(a.path+'\n'+spec,'file:'+path);const rest=mods.filter(x=>!x.p);if(data.has(path)&&path!==a.path&&(rest.length||!im.names.length)){link('file:'+path,'verified');for(const{n}of rest)link('file:'+path,'verified',n.imported)}}
+else if(!mods.some(x=>x.p)){const top=spec.split('.')[0];
+if(!top||[...files].some(f=>f.startsWith(top+'/')))link(missing(spec,'file non presente nel progetto'),'unknown');
+else link(external(top,STDLIB.has(top)?'modulo di Python':'pacchetto Python'),'verified')}
+continue}
 let to=null,certainty='verified',type=im.kind==='reexport'?'reexport':/^(asset|link|page|fetch)$/.test(im.kind)?'asset':'import';
 if(spec===null){const[pre,post]=im.pattern||['',''];
 // Si conosce solo una parte del percorso: i file che corrispondono sono candidati, non certezze.
@@ -85,8 +99,11 @@ for(const p of group){const s=together.get(p)||new Set();group.forEach(x=>s.add(
 for(const a of data.values())for(const r of a.refs){const from=r.from?symId(a.path,r.from):'file:'+a.path;if(!nodes.has(from))continue;
 let to=null,certainty='verified';
 if(r.sym){to=symId(a.path,r.sym);if(!nodes.has(to)){if(r.soft){const n=nodes.get(from);(n.unknown??=[]).includes(r.soft)||n.unknown.push(r.soft)}continue}}
-else if(r.imp!==undefined){const file=targets.get(a.path+'\n'+r.imp);if(!file?.startsWith('file:'))continue;
-let name=exported(file.slice(5),r.name);if(name&&r.member){const m=name+'.'+r.member;name=nodes.has(m)?m:null}to=name;if(!to)continue}
+else if(r.imp!==undefined){let file=targets.get(a.path+'\n'+r.imp),want=r.name,member=r.member;
+// In Python il nome importato può essere a sua volta un file: modulo.funzione().
+if(a.lang==='Python'&&member){const p=resolvePython(files,a.path,subModule(r.imp,want));if(p){file='file:'+p;want=member;member=null}}
+if(!file?.startsWith('file:'))continue;
+let name=exported(file.slice(5),want);if(name&&member){const m=name+'.'+member;name=nodes.has(m)?m:null}to=name;if(!to)continue}
 else if(r.global){const group=together.get(a.path);if(!group)continue;const defs=[...group].filter(p=>data.get(p).globals.includes(r.global));if(defs.length!==1)continue;to=symId(defs[0],r.global);certainty='potential'}
 if(!to||to===from)continue;
 const t=/^(extends|implements|render|use)$/.test(r.type)?r.type:'call';
@@ -104,13 +121,14 @@ for(const a of data.values()){if(a.lang==='HTML'){const name=a.path.split('/').p
 for(const e of a.pkg?.entries||[]){const p=resolvePath(files,a.path,e.startsWith('.')?e:'./'+e);if(p)entry(p,'verified','indicato in package.json')}}
 const imported=new Set(list.filter(e=>e.type!=='contains'&&e.type!=='defines'&&e.to.startsWith('file:')).map(e=>e.to));
 for(const a of data.values())for(const s of a.builds||[]){const p=resolvePath(files,a.path,s.startsWith('.')?s:'./'+s)||(files.has(s)?s:null);if(p)entry(p,'probable','punto di ingresso di una build, indicato in '+a.path)}
-for(const n of fileNodes)if(!n.entry&&!imported.has(n.id)&&/^(main|index|app|server)\.[cm]?[jt]sx?$/.test(n.name))entry(n.path,'probable','nome tipico e nessun file lo importa');
+for(const a of data.values())if(a.lang==='Python'&&a.main)entry(a.path,'verified','ha il blocco __main__');
+for(const n of fileNodes)if(!n.entry&&!imported.has(n.id)&&/^((main|index|app|server)\.[cm]?[jt]sx?|(main|app|__main__)\.py)$/.test(n.name))entry(n.path,'probable','nome tipico e nessun file lo importa');
 // File mai raggiunti dai punti di ingresso: solo "potenzialmente" inutilizzati.
 const out=new Map();for(const e of list)if(/^(import|reexport|asset)$/.test(e.type))(out.get(e.from)||out.set(e.from,[]).get(e.from)).push(e.to);
 const reach=new Set(fileNodes.filter(n=>n.entry).map(n=>n.id)),queue=[...reach];
 // Le chiamate tra script di una stessa pagina non aggiungono file: lì i file arrivano da <script>.
 while(queue.length)for(const to of out.get(queue.pop())||[])if(!reach.has(to)){reach.add(to);queue.push(to)}
-const unused=reach.size?fileNodes.filter(n=>!reach.has(n.id)&&/^(JavaScript|TypeScript|CSS|Vue)$/.test(n.lang)&&!/(^|\/)(tests?|__tests__)\/|\.(test|spec|config|d)\.[^/]+$|(^|\/)(sw|service-worker)\.js$/.test(n.path)).map(n=>n.id):[];
+const unused=reach.size?fileNodes.filter(n=>!reach.has(n.id)&&/^(JavaScript|TypeScript|CSS|Vue|Python)$/.test(n.lang)&&!/(^|\/)(__init__|__main__|conftest|setup|test_[^/]*)\.py$/.test(n.path)&&!/(^|\/)(tests?|__tests__)\/|\.(test|spec|config|d)\.[^/]+$|(^|\/)(sw|service-worker)\.js$/.test(n.path)).map(n=>n.id):[];
 for(const id of unused)nodes.get(id).unused=true;
 // Quanto è collegato ogni file.
 const fan=new Map(fileNodes.map(n=>[n.id,{in:new Set(),out:new Set()}]));

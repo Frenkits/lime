@@ -16,9 +16,12 @@ $('btabs').replaceChildren(list,fold);
 for(const b of list.children)b.title||=HELP[b.textContent]||'';
 const on=list.querySelector('.on'),a=on.getBoundingClientRect(),z=list.getBoundingClientRect();if(a.width&&a.left<z.left)list.scrollLeft-=z.left-a.left;else if(a.width&&a.right>z.right)list.scrollLeft+=a.right-z.right;
 let host=$('prev');if(!host){host=el('div','');host.id='prev';host.style.cssText='height:160px;flex:none';$('bot').append(host)}
-if(out.frame&&out.frame.parentNode!==host)host.replaceChildren(out.frame);
+// Il riquadro di Python non si sposta: spostare un iframe lo fa ripartire.
+if(out.frame&&!out.frame.limeStop&&out.frame.parentNode!==host)host.replaceChildren(out.frame);
 host.style.cssText=ui.tab==='Anteprima'?'flex:3':'height:0;overflow:hidden';
-$('cli').hidden=ui.tab!=='Terminale';const o=$('out');o.replaceChildren(...(out[ui.tab]||[]).map(m=>el('pre',m)));
+$('cli').hidden=ui.tab!=='Terminale';const o=$('out');o.replaceChildren(...(out[ui.tab]||[]).map(m=>{const at=ui.tab==='Problemi'&&/^(.+?):(\d+) /.exec(m);
+// Un errore con file e riga si apre con un clic.
+if(!at||!Object.hasOwn(S.files,at[1]))return el('pre',m);const p=el('pre',m,()=>emit('goto',{name:at[1],line:+at[2]}),'goto');p.title='Vai a '+at[1]+', riga '+at[2];return p}));
 emit('panel:extra',o);o.scrollTop=ui.tab==='Attività AI'?0:o.scrollHeight}
 
 export {drawPanel};

@@ -4,6 +4,8 @@ import {emit} from '../core/event-bus.js';
 import {addProject,newData} from './project-manager.js';
 import {KEY} from './backup.js';
 const MB=1024*1024,ONE=2*MB,MANY=2000,HEAVY=20*MB,MOST=10000,HUGE=100*MB;
+// Cartelle create dagli strumenti: non sono il tuo codice.
+const SKIP=['node_modules','.git','__pycache__','.venv','venv'];
 const PRIVATE=/-----BEGIN [A-Z ]*PRIVATE KEY-----/;
 // Cosa entra e cosa no. node_modules e .git non vengono nemmeno letti.
 async function scan(list,alive){const files=[],out={},suspect=[];let size=0;
@@ -11,7 +13,7 @@ const skip=(why,name)=>(out[why]??=[]).push(name);
 let folder='';
 for(const f of list){if(!alive())return null;
 const parts=(f.webkitRelativePath||f.name).split('/');if(parts.length>1)folder=parts.shift();const name=parts.join('/');
-const dir=parts.slice(0,-1).map(x=>x.toLowerCase()).find(x=>x==='node_modules'||x==='.git');
+const dir=parts.slice(0,-1).map(x=>x.toLowerCase()).find(x=>SKIP.includes(x));
 if(dir){skip('cartella '+dir,name);continue}
 if(parts.some(x=>!x||x==='.'||x==='..'||x==='__proto__'||x.toLowerCase()==='.git')){skip('nome non utilizzabile',name);continue}
 if(f.size>ONE){skip('troppo grandi (oltre 2 MB)',name);continue}

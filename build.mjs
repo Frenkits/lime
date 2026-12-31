@@ -14,6 +14,8 @@ buildSync({entryPoints:{main:'src/editor/monaco-entry.js','editor.worker':M+'edi
 // Anche Git è un pacchetto a parte, disponibile offline.
 buildSync({entryPoints:{main:'src/git/git-entry.js'},bundle:true,minify:true,format:'iife',outdir:'dist/git',define:{global:'globalThis'},logLevel:'error'});
 fs.mkdirSync('dist/arch');fs.writeFileSync('dist/arch/worker.js',worker);
+// Python (Pyodide): si scarica solo quando serve, dallo stesso sito di LIME.
+fs.mkdirSync('dist/py');for(const f of['pyodide.mjs','pyodide.asm.mjs','pyodide.asm.wasm','python_stdlib.zip','pyodide-lock.json'])fs.copyFileSync('node_modules/pyodide/'+f,'dist/py/'+f);
 const extra=['monaco','git','arch'].flatMap(d=>fs.readdirSync('dist/'+d).map(f=>d+'/'+f));
 fs.writeFileSync('dist/sw.js',fs.readFileSync('public/sw.js','utf8').replace("'icon-512.png'];","'icon-512.png',"+extra.map(f=>"'"+f+"'").join(',')+"];"));
 fs.writeFileSync('dist/index.html',h.replace('</title>','</title>\n<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png">'));

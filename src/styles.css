@@ -75,3 +75,4 @@ header{padding:4px 6px}.group{border-left:0;padding-left:0;flex-wrap:wrap}.group
 
 .safe{display:grid;gap:6px}.safe .row{flex-wrap:wrap}
 .picked{max-height:45vh;overflow:auto}.picked pre{max-height:20vh;overflow:auto}
+pre.goto{cursor:pointer}pre.goto:hover{color:var(--l)}

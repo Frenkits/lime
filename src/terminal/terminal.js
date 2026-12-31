@@ -3,7 +3,7 @@ import {confirmBox} from '../ui/components.js';
 import {note} from '../ui/notifications.js';
 import {openFile} from '../editor/tabs.js';
 import {snapshot} from '../storage/snapshot-manager.js';
-import {check,run} from '../automation/execution-engine.js';
+import {checkFile,run} from '../automation/execution-engine.js';
 import {ai} from '../ai/ai-engine.js';
 import {render,side,bottom} from '../core/event-bus.js';
 import {gitCommand} from '../git/git-view.js';
@@ -17,7 +17,7 @@ else if(c==='touch'){if(free(x)){S.files[x]='';openFile(x)}}
 else if(c==='mv'){const[f,t]=a;if(need(f)&&free(t)){snapshot('Prima di mv '+f);S.files[t]=S.files[f];delete S.files[f];drop(f);openFile(t)}}
 else if(c==='rm'){if(need(x))confirmBox('Eliminare '+x+'?',()=>{snapshot('Prima di rm '+x);delete S.files[x];drop(x);render()})}
 else if(c==='grep'){const h=x?Object.entries(S.files).flatMap(([n,t])=>t.split('\n').flatMap((l,i)=>l.includes(x)?[n+':'+(i+1)+' '+l]:[])):[];say(h.join('\n')||'Nessun risultato.')}
-else if(c==='check'){if(need(x)){const e=check(x);say(e===null?'Non verificabile.':e||'Sintassi corretta.')}}
+else if(c==='check'){if(need(x))checkFile(x).then(e=>say(e===null?'Non verificabile.':e||'Sintassi corretta.'))}
 else if(c==='run'){if(need(x))run(x)}
 else if(c==='snap'){snapshot(x||'Terminale');side();say('Snapshot creato.')}
 else if(c==='git')gitCommand(a);else if(c==='ai'&&x)ai(x);else say('Comando sconosciuto. Scrivi help.')}

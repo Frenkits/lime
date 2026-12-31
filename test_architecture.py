@@ -166,7 +166,7 @@ try:
     # Errori e casi limite.
     load({'rotto.js':'function (','solo.js':'const a = 1'});nav();wait_stat('File',2);select('rotto.js');ok('errore di parsing mostrato','Errore riga 1' in detail() and '1 con errori' in g.inner_text('.arch-status'))
     mode('Dependency Map');ok('nessuna relazione',g.locator('.arch-cover').is_visible() and 'Nessuna relazione' in g.inner_text('.arch-cover'))
-    load({'a.py':'x=1'});nav();g.wait_for_selector('.arch-cover >> text=Nessun file supportato');ok('nessun file supportato',1)
+    load({'a.rb':'x=1'});nav();g.wait_for_selector('.arch-cover >> text=Nessun file supportato');ok('nessun file supportato',1)
     load({});nav();g.wait_for_selector('.arch-cover >> text=Progetto vuoto');ok('progetto vuoto',1)
     # Progetto nuovo: parte dalla schermata iniziale, senza dati del precedente.
     g.select_option('#project','+new');g.fill('dialog input','Altro');g.click('dialog button:has-text("Crea progetto")');nav();g.wait_for_timeout(1500)
