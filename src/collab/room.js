@@ -115,7 +115,7 @@ el('small',S.collab.team.members.length?names().join(' · ')+' · massimo '+S.co
 let discussion=null;const last=S.chat.findLastIndex(m=>m.kind==='user'&&!m.phase);
 S.chat.forEach((m,i)=>{if(m.kind==='user'&&!m.phase){discussion=null;return o.append(bubble(m))}
 if(m.kind==='final'){discussion=null;return o.append(bubble(m))}
-if(!discussion){discussion=el('details','');discussion.open=i>last&&open;const now=i>last;discussion.ontoggle=e=>{if(now)open=e.target.open};discussion.append(el('summary','Discussione'));o.append(discussion)}discussion.append(bubble(m))});
+if(!discussion){discussion=el('details','');discussion.open=i>last&&open;const now=i>last;const d=discussion;d.append(el('summary','Discussione',()=>{if(now)open=!d.open}));o.append(discussion)}discussion.append(bubble(m))});
 if(running){const s=el('pre',status());s.id='collabstatus';
 if(running.question)o.append(el('p','Il coordinatore non risponde. Chi scrive la risposta finale?',null,'tag warn'),row(...running.question.alive.map(m=>el('button',m.id+' · '+m.label,()=>running.question.answer(m))),el('button','Nessuno: fermati',()=>running.question.answer(null))));
 o.append(s,row(el('button','Concludi ora',()=>{running.finish=true;paintStatus()}),el('button','Ferma tutto',()=>claimAbort())))}
@@ -126,6 +126,9 @@ if(focused)setTimeout(()=>field.focus(),0)}
 let claimAbort=()=>{};
 // Una discussione rimasta a metà (LIME chiuso o ricaricato) viene segnalata.
 function interrupted(){S.chat??=[];if(S.chatRunning&&!running){S.chatRunning=false;add({kind:'info',text:'La discussione è stata interrotta: LIME è stato chiuso o ricaricato.'})}}
-function startCollab(cancel){claimAbort=cancel;$('bcollab').onclick=()=>{S.collab.on=!S.collab.on;save();if(S.collab.on){show();if(S.collab.team.members.length<2)teamDialog()}};
-on('panel:extra',o=>{$('bot').classList.toggle('big',big&&ui.tab==='Collaborazione');if(ui.tab==='Collaborazione')draw(o)});on('project:switched',()=>{open=true;interrupted()});paintToggle();interrupted()}
+function startCollab(cancel){claimAbort=cancel;
+// Trascinando il bordo del pannello si torna alla misura scelta a mano.
+$('grip').addEventListener('pointerdown',()=>{if(big){big=false;bottom()}});$('bcollab').onclick=()=>{S.collab.on=!S.collab.on;save();if(S.collab.on){show();if(S.collab.team.members.length<2)teamDialog()}};
+on('panel:extra',o=>{if(S.set.noBot)big=false; // chiuso con la freccia: si riapre alla misura normale
+$('bot').classList.toggle('big',big&&ui.tab==='Collaborazione');if(ui.tab==='Collaborazione')draw(o)});on('project:switched',()=>{open=true;interrupted()});paintToggle();interrupted()}
 export {startCollab,ask,start};
