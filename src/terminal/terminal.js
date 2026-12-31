@@ -4,7 +4,7 @@ import {note} from '../ui/notifications.js';
 import {openFile} from '../editor/tabs.js';
 import {snapshot} from '../storage/snapshot-manager.js';
 import {checkFile,run} from '../automation/execution-engine.js';
-import {ai} from '../ai/ai-engine.js';
+import {ask} from '../collab/room.js';
 import {render,side,bottom} from '../core/event-bus.js';
 import {gitCommand} from '../git/git-view.js';
 const HELP='help, ls, cat FILE, touch FILE, mv DA A, rm FILE, grep TESTO, check FILE, run FILE, snap NOME, ai OBIETTIVO, git (scrivi git per la lista), clear';
@@ -20,6 +20,6 @@ else if(c==='grep'){const h=x?Object.entries(S.files).flatMap(([n,t])=>t.split('
 else if(c==='check'){if(need(x))checkFile(x).then(e=>say(e===null?'Non verificabile.':e||'Sintassi corretta.'))}
 else if(c==='run'){if(need(x))run(x)}
 else if(c==='snap'){snapshot(x||'Terminale');side();say('Snapshot creato.')}
-else if(c==='git')gitCommand(a);else if(c==='ai'&&x)ai(x);else say('Comando sconosciuto. Scrivi help.')}
+else if(c==='git')gitCommand(a);else if(c==='ai'&&x)ask(x);else say('Comando sconosciuto. Scrivi help.')}
 
 export {HELP,term};

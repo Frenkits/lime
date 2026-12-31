@@ -6,12 +6,12 @@ function drawPanel(){
 // Se arriva qualcosa di nuovo (output, scheda, anteprima) il pannello chiuso si riapre da solo.
 const now=ui.tab+Object.values(out).map(v=>Array.isArray(v)?v.length+':'+v.at(-1):'').join()+(out.frame?.srcdoc||'').length;
 if(seen&&now!==seen&&S.set.noBot){S.set.noBot=false;persist()}seen=now;
-const HELP={Console:'Messaggi dei programmi avviati',Terminale:'Comandi scritti',Problemi:'Errori trovati',Anteprima:'La pagina in esecuzione','Attività AI':'Richieste e proposte dell’AI'};
+const HELP={Console:'Messaggi dei programmi avviati',Terminale:'Comandi scritti',Problemi:'Errori trovati',Anteprima:'La pagina in esecuzione','Attività AI':'Richieste e proposte dell’AI',Collaborazione:'Più AI che lavorano insieme'};
 const fold=el('button',S.set.noBot?'▴':'▾',()=>{S.set.noBot=!S.set.noBot;persist();bottom()},'fold');fold.ariaLabel=S.set.noBot?'Apri il pannello':'Chiudi il pannello';fold.title=fold.ariaLabel;
 $('bot').classList.toggle('closed',!!S.set.noBot);
 // Le schede scorrono in un loro spazio: la freccia non ne copre nessuna.
 let list=$('blist');if(!list){list=el('div','');list.id='blist';$('btabs').replaceChildren(list)}
-list.replaceChildren(...['Console','Terminale','Problemi','Anteprima','Attività AI'].map(t=>el('button',t,()=>{ui.tab=t;S.set.noBot=false;persist();bottom()},t===ui.tab?'on':'')));
+list.replaceChildren(...['Console','Terminale','Problemi','Anteprima','Attività AI','Collaborazione'].map(t=>el('button',t,()=>{ui.tab=t;S.set.noBot=false;persist();bottom()},t===ui.tab?'on':'')));
 $('btabs').replaceChildren(list,fold);
 for(const b of list.children)b.title||=HELP[b.textContent]||'';
 const on=list.querySelector('.on'),a=on.getBoundingClientRect(),z=list.getBoundingClientRect();if(a.width&&a.left<z.left)list.scrollLeft-=z.left-a.left;else if(a.width&&a.right>z.right)list.scrollLeft+=a.right-z.right;

@@ -42,13 +42,13 @@ s===413||/context.{0,20}(length|window)|too long|maximum.{0,20}tokens/i.test(m)?
 s===404?'Modello o indirizzo non trovato: in AI premi “Prova connessione” e scegli un modello dell’elenco.':
 s>=500?'Il servizio ha un problema temporaneo: riprova tra poco.':'';
 return tip?tip+' ('+m+')':m}
-async function complete(id,model,{system,prompt,expect,onText,onThink,signal,timeout=300}){const p=find(id);if(!p||!ready({...p,model}))throw new Error('provider non pronto: apri AI e premi “Prova connessione”.');
+async function complete(id,model,{system,prompt,expect,onText,onThink,signal,timeout=300,keepAlive}){const p=find(id);if(!p||!ready({...p,model}))throw new Error('provider non pronto: apri AI e premi “Prova connessione”.');
 const local=isLocal(p),base={provider:id,model,local};guard(local);
 // Il tempo massimo riguarda il silenzio, non la durata totale: finché il modello scrive, non viene interrotto.
 const wait=(local?Math.max(timeout,600):timeout)*1000,idle=new AbortController();let timer;
 const alive=()=>{clearTimeout(timer);timer=setTimeout(()=>idle.abort(),wait)};alive();
 const sig=AbortSignal.any([idle.signal,...(signal?[signal]:[])]);
-try{const r=await TYPES[p.type][1].chat({...config(p),model},{system,prompt,expect,onText:t=>{alive();onText?.(t)},onThink:()=>{alive();onThink?.()},signal:sig,context:p.models.find(m=>m.id===model)?.context});
+try{const r=await TYPES[p.type][1].chat({...config(p),model,keepAlive},{system,prompt,expect,onText:t=>{alive();onText?.(t)},onThink:()=>{alive();onThink?.()},signal:sig,context:p.models.find(m=>m.id===model)?.context});
 const warn=record({...base,...r.usage});if(warn)emit('notice',warn);return r}
 catch(e){const msg=signal?.aborted?'richiesta annullata.':sig.aborted?'tempo scaduto: nessuna risposta per '+wait/1000+' secondi.':redact(advise(e));record({...base,error:msg});throw Object.assign(new Error(msg),{cancelled:!!signal?.aborted,status:e.status})}
 finally{clearTimeout(timer)}}

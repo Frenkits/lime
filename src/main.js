@@ -8,7 +8,7 @@ import {drawSide} from './editor/explorer.js';
 import {snapshot,archive} from './storage/snapshot-manager.js';
 import {fire} from './automation/automation-engine.js';
 import {drawPanel} from './ui/layout.js';
-import {ai} from './ai/ai-engine.js';
+import {cancel} from './ai/ai-engine.js';
 import {term} from './terminal/terminal.js';
 import {on,emit,render,side} from './core/event-bus.js';
 import {show,go,quick} from './command-center/dashboard.js';
@@ -22,6 +22,7 @@ import {saveAll} from './storage/backup.js';
 import {startKeep} from './storage/keep.js';
 import {startFolder} from './storage/safe-folder.js';
 import {startPython} from './python/live.js';
+import {startCollab,ask} from './collab/room.js';
 import {toggleSide,startShell} from './ui/shell.js';
 import {startPwa} from './core/pwa.js';
 import {startMonaco,action} from './editor/monaco.js';
@@ -53,7 +54,8 @@ for(const[n,f]of quick().slice(1))register('Azioni',n,f);
 register('Vista','Apri Automation Studio',go(()=>{ui.view='Automazioni';side()}));
 register('Vista','Mostra o nascondi sidebar',()=>toggleSide());
 register('Tema','Lime',theme('#B7FF35'));register('Tema','Verde secondario',theme('#80D923'));
-for(const g of ['Trova e correggi tutti i bug','Spiega il file attivo','Genera i test','Crea README.md'])register('LIME AI',g,go(()=>ai(g)));
+for(const g of ['Trova e correggi tutti i bug','Spiega il file attivo','Genera i test','Crea README.md'])register('LIME AI',g,go(()=>ask(g)));
+register('LIME AI','Collaborazione tra più AI',go(()=>{ui.tab='Collaborazione';bottom()}));
 $('bcc').onclick=()=>show($('center').hidden);
 register('Progetto','Nuovo progetto',newProject);register('Progetto','Apri dal PC',openFromPc);register('Progetto','Gestisci progetti',manage);register('Git','Apri pannello Git',go(openGit));register('Git','Push su GitHub',go(gitQuick('push')));register('Git','Pull da GitHub',go(gitQuick('pull')));register('Vista','Apri Architecture Map',go(()=>{ui.view='Architecture Map';toggleSide(true);side()}));register('Plugin','Gestisci plugin',go(()=>{ui.view='Plugin';toggleSide(true);side()}));
 // Solo per i test: tempo massimo ridotto.
@@ -65,7 +67,7 @@ for(const[n,id,k]of[['Trova','actions.find','Ctrl+F'],['Sostituisci','editor.act
 startMonaco({save,palette});
 window.claude?.use('sample').then(async s=>{if(!s)return;setSample(s);await testProvider((find('page')||addProvider('page')).id)});
 register('AI','AI Providers',()=>showAi(true,'Provider'));register('AI','Modelli locali',()=>showAi(true,'Modelli locali'));register('AI','Agenti e routing',()=>showAi(true,'Agenti e routing'));register('AI','Consumi',()=>showAi(true,'Consumi'));
-startPwa();startKeep();startFolder();startPython();}
+startPwa();startKeep();startFolder();startPython();startCollab(cancel);}
 if(!loading)start();else{modal(el('p','Carico i tuoi file…'));$('dlg').oncancel=e=>e.preventDefault();
 loading.then(()=>{$('dlg').oncancel=null;$('dlg').close();start()},()=>modal(el('p','Non riesco a leggere i tuoi file. Non ho modificato niente: chiudi le altre schede di LIME e ricarica.'),el('button','Ricarica',()=>location.reload(),'p')))}
 

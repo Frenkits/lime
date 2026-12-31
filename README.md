@@ -77,7 +77,7 @@ L'app si apre anche offline, dopo il primo avvio. L'AI cloud richiede internet.
 | Snapshot | Crea e ripristina copie del progetto |
 | Stile | Cambia colore principale e dimensione del codice |
 
-**Pannello in basso**: Console, Terminale, Problemi, Anteprima, Attività AI.
+**Pannello in basso**: Console, Terminale, Problemi, Anteprima, Attività AI, Collaborazione.
 
 La barra laterale si allarga trascinandone l'angolo, il pannello in basso trascinando la linea sopra di esso. Il pannello in basso si chiude con **▾** e si riapre da solo quando arriva un risultato. Sugli schermi piccoli la barra laterale si apre con **☰** sopra il contenuto.
 
@@ -308,6 +308,33 @@ In **AI → Agenti e routing**:
 
 Un agente con un modello assegnato usa sempre quello. Con il routing spento, gli altri usano il modello scelto in alto.
 
+### Collaborazione tra più AI
+Da 2 a 5 modelli lavorano **insieme** alla stessa richiesta e ti danno **una sola risposta**.
+
+**Preparare la squadra** (scheda **Collaborazione** → **Squadra**): aggiungi i partecipanti (locali, online o misti, anche due dello stesso provider), dai a ognuno un ruolo se vuoi, scegli il **coordinatore** (★) e il numero massimo di giri (1, 2 o 3; di base 1). Puoi salvare la squadra con un nome. I modelli compaiono solo se il provider è collegato e provato.
+
+**Usarla:** accendi **Collabora** (in alto). Da quel momento le richieste della Command Palette, di “Avvia AI Agent” e di `ai …` nel terminale vanno alla squadra; puoi anche scrivere nella scheda. Spento, LIME funziona come prima. Le azioni di Architecture Map, le automazioni e “Avvia squadra” (gli agenti in fila) restano con un modello per volta.
+
+**Prima di partire** vedi chi è sul tuo PC e chi online, quali file ricevono, quante chiamate al massimo e i token stimati. Non parte nulla senza **Avvia**.
+
+**Come lavorano:**
+1. ognuno propone senza vedere gli altri;
+2. a ogni giro legge le proposte altrui, le critica e corregge la sua (un solo messaggio); se sono d'accordo si fermano prima;
+3. il coordinatore unisce tutto;
+4. gli altri controllano; con obiezioni serie il coordinatore corregge una volta. Ciò che resta in disaccordo è scritto sotto la risposta.
+
+Chiamate al massimo: partecipanti × (giri + 2) + 1. Con 3 partecipanti e 1 giro sono 10, con 5 e 3 giri sono 26.
+
+**Durante:** vedi chi scrive, a chi risponde e la fase; puoi **intervenire**, **Concludi ora** (salta giri e controlli) o **Ferma tutto**. Alla fine approvi **un solo confronto dei file**: niente cambia senza il tuo sì. Puoi continuare con altre domande nella stessa chat (ricorda le ultime tre risposte). La chat resta nel progetto e nelle copie di sicurezza; **Cancella chat** la elimina.
+
+**Errori:** chi non risponde viene segnalato ed escluso, mai sostituito. Con meno di due partecipanti ci si ferma. Se manca il coordinatore scegli tu chi lo sostituisce. Se ricarichi la pagina la discussione si interrompe.
+
+**Da sapere:**
+- Più modelli d'accordo non vuol dire risposta giusta, e a volte la squadra fa peggio del suo membro migliore. Controlla sempre il confronto.
+- Con una squadra mista, ciò che scrivono i modelli locali (codice compreso) arriva anche ai servizi online.
+- I modelli locali lavorano uno alla volta. Con più modelli Ollama diversi LIME libera la memoria dopo ognuno; con LM Studio e llama.cpp va gestita in quei programmi. L'avviso “modelli pesanti” è una stima: LIME non può misurare la memoria del PC.
+- Il costo online con 3 partecipanti e 1 giro è indicativamente 10–20 volte quello di una richiesta normale.
+
 ### Consumi e limiti
 In **AI → Consumi** trovi richieste, errori, token, consumo per provider e modello e cronologia. Puoi impostare un limite mensile di richieste, un budget e una soglia di avviso. I costi compaiono se il provider li comunica o se inserisci tu i prezzi; altrimenti risultano non disponibili. Imposta un limite anche sul sito del provider.
 
@@ -416,5 +443,5 @@ public/            manifest, icone, service worker
 - Niente split, breadcrumbs o estensioni di linguaggio.
 - Niente debugger né negozio di plugin.
 - Le automazioni girano solo mentre LIME è aperto.
-- L'AI non ha una chat a più turni, non riceve immagini e non usa strumenti (tool calling).
+- Fuori dalla collaborazione tra più AI non c'è una chat a più turni. L'AI non riceve immagini e non usa strumenti (tool calling).
 - LIME non avvia né arresta i runtime locali.

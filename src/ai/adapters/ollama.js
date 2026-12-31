@@ -12,7 +12,7 @@ if(e.status===403)return new Error('Ollama rifiuta questa pagina: aggiungi '+loc
 if(e.status===404)return new Error('modello “'+c.model+'” non trovato in Ollama. Scaricalo o sceglierne un altro.');
 if(/memory/i.test(m))return new Error('memoria insufficiente per questo modello: scegline uno più piccolo.');
 return e}
-const body=(c,messages,num_ctx,extra)=>({model:c.model,stream:true,think:false,keep_alive:'30m',options:{num_ctx},messages,...extra});
+const body=(c,messages,num_ctx,extra)=>({model:c.model,stream:true,think:false,keep_alive:c.keepAlive??'30m',options:{num_ctx},messages,...extra});
 async function chat(c,{system,prompt,onText,onThink,signal,context,expect=0}){let text='',thought=false,usage={},truncated=false;
 // num_ctx esplicito: il valore predefinito di Ollama taglierebbe in silenzio il progetto. Più è piccolo, meno memoria serve.
 // Lo spazio per la risposta cresce con il file da modificare; a scatti di 4096 il modello si ricarica meno spesso.

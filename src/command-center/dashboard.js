@@ -2,7 +2,8 @@ import {S,persist,ui,out} from '../core/state.js';
 import {$,el,row,modal,close} from '../ui/components.js';
 import {newFile} from '../editor/editor.js';
 import {editAuto} from '../automation/workflow-builder.js';
-import {ai,pending} from '../ai/ai-engine.js';
+import {pending} from '../ai/ai-engine.js';
+import {ask} from '../collab/room.js';
 import {on,bottom} from '../core/event-bus.js';
 const count=e=>S.activity.filter(a=>a.e===e).length;
 const last=(f,n=5)=>S.activity.filter(a=>f(a.e)).slice(0,n).map(a=>new Date(a.t).toLocaleTimeString('it')+' '+a.text);
@@ -25,7 +26,7 @@ box.append(row(el('h3',W[w.id][0]),up,el('button',w.wide?'Stringi':'Allarga',()=
 if(w.id==='actions')box.append(...quick().map(([n,f])=>el('button',n,f)));return box}))}
 function show(v){$('aiview').hidden=true;$('center').hidden=!v;$('work').hidden=v;draw()}
 const go=f=>()=>{show(false);f()};
-const quick=()=>[['Nuovo file',go(newFile)],['Apri terminale',go(()=>{ui.tab='Terminale';bottom();$('cli').focus()})],['Avvia AI Agent',go(()=>{const i=el('input','');i.placeholder='Obiettivo';modal(i,el('button','Avvia',()=>{close();ai(i.value)},'p'))})],['Crea automazione',go(()=>editAuto(S.autos.length))]];
+const quick=()=>[['Nuovo file',go(newFile)],['Apri terminale',go(()=>{ui.tab='Terminale';bottom();$('cli').focus()})],['Avvia AI Agent',go(()=>{const i=el('input','');i.placeholder='Obiettivo';modal(i,el('button','Avvia',()=>{close();ask(i.value)},'p'))})],['Crea automazione',go(()=>editAuto(S.autos.length))]];
 for(const e of ['project:updated','render','panel'])on(e,draw);
 
 export {draw,count,last,W,layout,change,show,go,quick};
