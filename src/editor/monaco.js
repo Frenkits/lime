@@ -3,8 +3,11 @@ import {S,persist,ui} from '../core/state.js';
 import {$,el} from '../ui/components.js';
 import {on,emit,bottom} from '../core/event-bus.js';
 import {setupMinimap,miniOptions,miniColors} from './minimap.js';
+import {lines,setLines,toggle,current} from '../python/breakpoints.js';
 let monaco=null,editor=null,shown='',syncing=false;
 const models=new Map(),views=new Map();
+// I segni del debugger di ogni file: pallini dei breakpoint e riga in pausa.
+const marks=new Map();
 const LANG={js:'javascript',mjs:'javascript',jsx:'javascript',ts:'typescript',tsx:'typescript',json:'json',html:'html',htm:'html',css:'css',scss:'scss',md:'markdown',py:'python',rs:'rust',go:'go',java:'java',c:'c',h:'c',cpp:'cpp',cs:'csharp',php:'php',rb:'ruby',sh:'shell',yml:'yaml',yaml:'yaml',xml:'xml',sql:'sql'};
 const lang=n=>LANG[n.split('.').pop().toLowerCase()]||'plaintext';
 const active=()=>!!editor;
@@ -15,16 +18,26 @@ monaco.editor.setTheme('lime')}
 function modelFor(n){let m=models.get(n);if(m)return m;
 m=monaco.editor.createModel(S.files[n],lang(n),monaco.Uri.from({scheme:'file',path:'/'+n}));
 m.updateOptions({tabSize:lang(n)==='python'?4:2,insertSpaces:true});
-m.onDidChangeContent(()=>{if(syncing||!Object.hasOwn(S.files,n))return;S.files[n]=m.getValue();$('code').value=S.files[n];persist();emit('editor:changed',n)});
+m.onDidChangeContent(()=>{if(syncing||!Object.hasOwn(S.files,n))return;S.files[n]=m.getValue();follow(n,m);$('code').value=S.files[n];persist();emit('editor:changed',n)});
 models.set(n,m);return m}
+function decorate(n,m){const py=lang(n)==='python',at=current.at?.file===n?current.at.line:0,range=l=>new monaco.Range(Math.min(l,m.getLineCount()),1,Math.min(l,m.getLineCount()),1);
+const old=marks.get(n)||{bp:[],at:[]},stay=monaco.editor.TrackedRangeStickiness.NeverGrowsWhenTypingAtEdges;
+marks.set(n,{bp:m.deltaDecorations(old.bp,(py?lines(n):[]).filter(l=>l<=m.getLineCount()).map(l=>({range:range(l),options:{glyphMarginClassName:'dbg-bp',stickiness:stay}}))),
+at:m.deltaDecorations(old.at,at?[{range:range(at),options:{isWholeLine:true,className:'dbg-line',glyphMarginClassName:'dbg-at',stickiness:stay}}]:[])})}
+// Se scrivi sopra un breakpoint, il pallino si sposta con la sua riga.
+function follow(n,m){const ids=marks.get(n)?.bp;if(ids?.length){setLines(n,ids.map(id=>m.getDecorationRange(id)?.startLineNumber).filter(Boolean),true);decorate(n,m)}}
+function paintDebug(){if(editor)for(const[n,m]of models)decorate(n,m)}
+on('debug:changed',paintDebug);
+on('debug:toggle',()=>{if(!S.active.endsWith('.py'))return;const line=editor?editor.getPosition()?.lineNumber:$('code').value.slice(0,$('code').selectionStart).split('\n').length;if(line)toggle(S.active,line)});
+function showLine(line){if(editor)editor.revealLineInCenterIfOutsideViewport(line)}
 // Allinea Monaco ai file: schede, AI, snapshot, terminale e importazioni passano tutti da qui.
 function syncEditor(){if(!editor)return;syncing=true;
-for(const[n,m]of models)if(!Object.hasOwn(S.files,n)){m.dispose();models.delete(n)}
+for(const[n,m]of models)if(!Object.hasOwn(S.files,n)){m.dispose();models.delete(n);marks.delete(n)}
 for(const n of Object.keys(S.files)){const m=modelFor(n);if(m.getValue()!==S.files[n]){m.pushStackElement();m.pushEditOperations([],[{range:m.getFullModelRange(),text:S.files[n]}],()=>null);m.pushStackElement()}}
 const has=Object.hasOwn(S.files,S.active);
 if(shown!==S.active||!has){if(shown)views.set(shown,editor.saveViewState());
 editor.setModel(has?models.get(S.active):null);if(has&&views.get(S.active))editor.restoreViewState(views.get(S.active));shown=S.active}
-theme();editor.updateOptions({fontSize:S.set.size,minimap:miniOptions(),wordWrap:S.set.wrap?'on':'off'});syncing=false}
+theme();editor.updateOptions({fontSize:S.set.size,minimap:miniOptions(),wordWrap:S.set.wrap?'on':'off',glyphMargin:S.active.endsWith('.py')});syncing=false;paintDebug()}
 function reveal(line,column,length){if(editor){const r={startLineNumber:line,startColumn:column,endLineNumber:line,endColumn:column+length};editor.setSelection(r);editor.revealRangeInCenter(r);editor.focus();return}
 const at=$('code').value.split('\n').slice(0,line-1).join('\n').length+(line>1?1:0)+column-1;$('code').focus();$('code').setSelectionRange(at,at+length)}
 const action=id=>()=>{if(!editor)return emit('notice','Funzione disponibile solo con Monaco.');editor.focus();editor.getAction(id)?.run()};
@@ -49,14 +62,15 @@ theme();editor=monaco.editor.create($('mon'),{model:null,automaticLayout:true,fo
 const K=monaco.KeyMod.CtrlCmd;
 editor.addCommand(K|monaco.KeyCode.KeyS,save);editor.addCommand(K|monaco.KeyCode.KeyK,palette);editor.addCommand(K|monaco.KeyMod.Shift|monaco.KeyCode.KeyP,palette);
 monaco.editor.onDidChangeMarkers(()=>{if(ui.tab==='Problemi')bottom()});
-setupMinimap(monaco,editor);$('mon').hidden=false;$('ed').classList.add('mon');syncEditor();document.fonts?.ready.then(()=>monaco.editor.remeasureFonts())}
+setupMinimap(monaco,editor);
+editor.onMouseDown(e=>{if(e.target.type===monaco.editor.MouseTargetType.GUTTER_GLYPH_MARGIN&&S.active.endsWith('.py')&&e.target.position)toggle(S.active,e.target.position.lineNumber)});$('mon').hidden=false;$('ed').classList.add('mon');syncEditor();document.fonts?.ready.then(()=>monaco.editor.remeasureFonts())}
 catch{editor=null;emit('notice','Monaco non si è caricato: uso l’editor semplice.')}}
 // Un altro progetto può avere file con gli stessi nomi: si riparte da modelli puliti (niente Annulla tra progetti).
-on('project:switched',()=>{if(!editor)return;editor.setModel(null);for(const m of models.values())m.dispose();models.clear();views.clear();shown=''});
+on('project:switched',()=>{if(!editor)return;editor.setModel(null);for(const m of models.values())m.dispose();models.clear();marks.clear();views.clear();shown=''});
 // Errori in tempo reale nel pannello Problemi.
 on('panel:extra',o=>{if(ui.tab!=='Problemi'||!editor)return;
 for(const x of monaco.editor.getModelMarkers({}).filter(x=>x.severity>=monaco.MarkerSeverity.Warning)){const n=x.resource.path.slice(1);if(!Object.hasOwn(S.files,n))continue;
 o.append(el('pre',n+':'+x.startLineNumber+' '+x.message,()=>{S.active=n;if(!S.open.includes(n))S.open.push(n);emit('render');reveal(x.startLineNumber,x.startColumn,1)}))}});
 // Segna nell'editor gli errori trovati da LIME (per Python).
 function mark(n,list){const m=models.get(n);if(!monaco||!m)return;monaco.editor.setModelMarkers(m,'lime',list.map(e=>{const line=Math.min(m.getLineCount(),Math.max(1,e.line)),col=Math.max(1,Math.min(m.getLineMaxColumn(line)-1,e.column));return{severity:monaco.MarkerSeverity.Error,message:e.message,startLineNumber:line,startColumn:col,endLineNumber:line,endColumn:m.getLineMaxColumn(line)}}))}
-export {startMonaco,syncEditor,reveal,action,active,mark};
+export {startMonaco,syncEditor,showLine,reveal,action,active,mark};

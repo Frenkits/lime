@@ -126,7 +126,7 @@ Nella barra laterale, **Architecture Map** analizza i file del progetto e li dis
 - **Spazio:** i file dei progetti stanno nella memoria grande del browser (IndexedDB), quindi si possono superare i 5 MB. Finché sono piccoli (circa 2 MB) restano anche nel vecchio posto.
 - **Python**: scrivi file `.py` e premi **Esegui** (o `run file.py` nel Terminale). Gira nel browser con Pyodide: la prima volta si scaricano alcuni MB, poi funziona anche senza internet. `print` ed errori vanno in Console, gli errori anche in Problemi (clic per andare alla riga), `input()` si scrive in un riquadro e **Ferma** chiude anche un ciclo infinito. Gli errori di sintassi sono segnati mentre scrivi; `check`, Guardiano e automazioni valgono anche per i `.py` (imposta l'estensione `.py`).
   - Il codice Python è isolato: non vede chiavi, progetti o cartella di sicurezza, non ha internet e non modifica i file del progetto.
-  - Non ci sono: librerie da installare (pip, numpy…), server web (Flask, Django), finestre grafiche (tkinter), debugger, file veri sul PC. `input()` richiede Chrome o Edge recenti.
+  - Non ci sono: librerie da installare (pip, numpy…), server web (Flask, Django), finestre grafiche (tkinter), debugger per JavaScript, file veri sul PC. `input()` richiede Chrome o Edge recenti.
 - **Apri dal PC** (menu **App** o Ctrl+K): scegli file o una cartella e diventano un progetto nuovo. Prima vedi quanti file entrano, quanto pesano e quali restano fuori (`node_modules`, `.git`, file non di testo o oltre 2 MB). I file con chiavi o password restano fuori se non li spunti. Gli originali vengono solo letti.
 - **Cartella di sicurezza** (Chrome ed Edge su computer, menu **App**): LIME ci salva da solo la copia di tutto, poco dopo le modifiche e solo mentre è aperto. Un file al giorno, gli ultimi 10; prima di sostituire la copia di oggi con una più povera la mette da parte. Niente chiavi o token di LIME.
 - **I tuoi dati:** LIME chiede al browser di conservarli e, se non salvi una copia di tutto da 14 giorni, te lo ricorda.
@@ -242,6 +242,18 @@ lime.command('Saluta', async () => {
 - Gli avvisi compaiono anche in un riquadro in basso a destra. La proposta AI non ancora applicata resta anche se ricarichi. Nel Terminale **freccia su e giù** richiamano i comandi.
 - Nell'Explorer, **✎** rinomina un file (gli `import` negli altri file non si aggiornano da soli).
 - Il codice gira in un riquadro isolato, senza accesso ai tuoi file o alle chiavi AI.
+
+## Debugger Python
+
+Apri un file `.py` e premi **Debug** (in alto). Il programma si ferma davvero e puoi guardarlo passo passo.
+
+- **Breakpoint:** clic a sinistra del numero di riga, oppure `F9`. Sul telefono tocca il numero. Senza breakpoint il debug si ferma alla prima riga.
+- **Passi:** Continua (`F5`), Step Over (`F10`), Step Into (`F11`), Step Out (`Shift+F11`), Ferma (`Shift+F5`).
+- **Variabili e call stack:** clicca una funzione dello stack per vedere le sue variabili; liste, dizionari e oggetti si aprono.
+- **Watch:** espressioni calcolate a ogni pausa. Un'espressione che modifica i dati li modifica davvero.
+- **Errori:** si ferma sugli errori non gestiti (le variabili restano visibili) e, se lo scegli, anche su quelli gestiti.
+
+Funziona su Chrome ed Edge aggiornati. Il codice resta isolato come con **Esegui**: niente internet e niente accesso ai dati di LIME. Non c'è un pulsante "Pausa": per fermare un programma che gira senza incontrare breakpoint usa **Ferma**. Il JavaScript non ha ancora un debugger in LIME: usa quello del browser (`F12`).
 
 ## Terminale
 
@@ -441,7 +453,7 @@ public/            manifest, icone, service worker
 - Niente clone di repository esistenti né pull request.
 - Nessun accesso ai file o al terminale del computer.
 - Niente split, breadcrumbs o estensioni di linguaggio.
-- Niente debugger né negozio di plugin.
+- Il debugger c'è solo per Python. Niente negozio di plugin.
 - Le automazioni girano solo mentre LIME è aperto.
 - Fuori dalla collaborazione tra più AI non c'è una chat a più turni. L'AI non riceve immagini e non usa strumenti (tool calling).
 - LIME non avvia né arresta i runtime locali.

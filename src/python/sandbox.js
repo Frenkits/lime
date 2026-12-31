@@ -1,5 +1,6 @@
 // Python gira in un Worker dentro un riquadro isolato: niente dati di LIME e niente internet.
 // Questa regola vale per il riquadro e per il Worker che crea: nessun indirizzo esterno è raggiungibile.
+import {TRACER} from './tracer.js';
 const CSP="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob:; worker-src blob:; connect-src blob:";
 // ---- Il programma del Worker (JavaScript) ----
 function workerMain(RUNNER){
@@ -8,6 +9,7 @@ const post=self.postMessage.bind(self);
 // Un ciclo che scrive non deve sommergere LIME: al massimo 200 righe al secondo.
 const emit=(e,m)=>{const t=Date.now();if(t-since>1000){since=t;sent=0}if(++sent<=200)post({t:'out',e,m:String(m).slice(0,5000)});else if(sent===201)post({t:'out',e:0,m:'… troppi messaggi: ne mostro solo una parte.'})};
 const ask=prompt=>new Promise(ok=>{asking=ok;post({t:'ask',m:String(prompt).slice(0,2000)})});
+const pause=s=>new Promise(ok=>{asking=ok;post({t:'paused',s:String(s)})});
 async function boot(F){
 const url=n=>URL.createObjectURL(new Blob([F[n]],{type:n.endsWith('js')?'text/javascript':'application/octet-stream'}));
 // I file di Python arrivano da LIME: dalla rete non si prende niente.
@@ -15,7 +17,7 @@ self.fetch=u=>{const n=String(u).split('/').pop();return F[n]?Promise.resolve(ne
 self.importScripts=undefined;
 const asm=await import(url('pyodide.asm.mjs')),{loadPyodide}=await import(url('pyodide.mjs'));
 py=await loadPyodide({indexURL:'http://lime.invalid/py/',createPyodideModule:asm.default});
-py.registerJsModule('_lime',{emit,ask});
+py.registerJsModule('_lime',{emit,ask,pause});
 py.runPython(RUNNER)}
 self.onmessage=async({data:m})=>{try{
 if(m.t==='boot'){await boot(m.files);post({t:'ready'})}
@@ -23,7 +25,7 @@ else if(m.t==='answer'){const ok=asking;asking=null;ok?.(m.v)}
 else if(m.t==='check'){const f=py.globals.get('lime_check'),r=f(m.code,m.name);f.destroy();post({t:'checked',id:m.id,r:JSON.parse(r)})}
 else if(m.t==='run'){const root='/project';
 for(const[n,t]of Object.entries(m.files)){const parts=n.split('/');let dir=root;py.FS.mkdirTree(dir);for(const p of parts.slice(0,-1))py.FS.mkdirTree(dir+='/'+p);try{py.FS.writeFile(root+'/'+n,t)}catch{}}
-py.globals.set('lime_args',py.toPy([m.main,Object.keys(m.files),m.interactive]));
+py.globals.set('lime_args',py.toPy([m.main,Object.keys(m.files),m.interactive,m.debug||'']));
 post({t:'done',...JSON.parse(await py.runPythonAsync('lime_run(*lime_args)'))})}
 }catch(e){post({t:'crash',m:String(e&&e.message||e).slice(-2000)})}}}
 // ---- La preparazione in Python ----
@@ -131,7 +133,7 @@ def _snapshot():
                 pass
     return found
 
-async def lime_run(main, names, interactive):
+async def lime_run(main, names, interactive, debug=''):
     global _interactive
     _interactive = interactive
     sys.stdout, sys.stderr, sys.stdin = _Out(0), _Out(1), _In()
@@ -141,8 +143,17 @@ async def lime_run(main, names, interactive):
     sys.path[0:0] = [folder] + ([ROOT] if folder != ROOT else [])
     sys.argv = [main]
     before, errors = _snapshot(), []
+    debugger = _Debug(json.loads(debug)) if debug else None
+    if debugger and not can_run_sync():
+        _lime.emit(1, 'Il debugger non funziona in questo browser: usa Chrome o Edge aggiornati. Eseguo senza fermarmi.')
+        debugger = None
     try:
-        runpy.run_path(path, run_name='__main__')
+        if debugger:
+            sys.settrace(debugger.call)
+        try:
+            runpy.run_path(path, run_name='__main__')
+        finally:
+            sys.settrace(None)
     except SystemExit as e:
         if e.code not in (None, 0):
             _lime.emit(1, 'Uscita con codice ' + str(e.code))
@@ -150,6 +161,8 @@ async def lime_run(main, names, interactive):
         _lime.emit(0, 'Programma interrotto.')
     except BaseException as e:
         errors.append(_report(e))
+        if debugger and debugger.uncaught and not isinstance(e, SyntaxError):
+            debugger.post(e, errors[-1]['message'])
     sys.stdout.flush()
     sys.stderr.flush()
     after = _snapshot()
@@ -158,6 +171,6 @@ async def lime_run(main, names, interactive):
     return json.dumps({'errors': errors, 'used': used, 'wrote': wrote[:20]})
 `;
 // lime_run è asincrona solo per poter aspettare input() a metà programma.
-const page=()=>'<meta http-equiv="Content-Security-Policy" content="'+CSP+'"><script>const w=new Worker(URL.createObjectURL(new Blob(['+JSON.stringify('('+workerMain+')('+JSON.stringify(RUNNER)+')').replace(/</g,'\\u003c')+'],{type:"text/javascript"})));'+
+const page=()=>'<meta http-equiv="Content-Security-Policy" content="'+CSP+'"><script>const w=new Worker(URL.createObjectURL(new Blob(['+JSON.stringify('('+workerMain+')('+JSON.stringify(RUNNER+TRACER)+')').replace(/</g,'\\u003c')+'],{type:"text/javascript"})));'+
 'w.onmessage=m=>parent.postMessage({lime:3,m:m.data},"*");w.onerror=x=>{x.preventDefault();parent.postMessage({lime:3,m:{t:"crash",m:x.message||"Python non si avvia"}},"*")};onmessage=e=>{if(e.source===parent)w.postMessage(e.data)};parent.postMessage({lime:3,m:{t:"frame"}},"*")<\/script>';
 export {page};
