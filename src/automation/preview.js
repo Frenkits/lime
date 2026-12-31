@@ -9,7 +9,7 @@ ownKeys:()=>[...m.keys()],getOwnPropertyDescriptor:(t,k)=>m.has(k)?{value:m.get(
 Object.defineProperty(self,'localStorage',{configurable:true,value:storage(initial,data=>parent.postMessage({lime:2,data},'*'))});
 Object.defineProperty(self,'sessionStorage',{configurable:true,value:storage({})});
 // Un ciclo di alert non deve impedirti di premere Ferma.
-let shown=0;for(const name of['alert','confirm','prompt']){const real=self[name];self[name]=(...a)=>{if(++shown>20){if(shown===21)P(0,'… troppe finestre: non ne mostro altre.');return name==='confirm'?false:name==='prompt'?null:undefined}return real.apply(self,a)}}
+let shown=0;for(const name of['alert','confirm','prompt']){const real=self[name];self[name]=(...a)=>{if(++shown>20){if(shown===21)P(0,'… troppe finestre: non ne mostro altre.');return name==='confirm'?false:name==='prompt'?null:undefined}try{return real.apply(self,a)}catch(e){P(1,name+'() non è disponibile nell’app desktop.');return name==='confirm'?false:null}}}
 // Un modulo che la pagina non gestisce da sé non ha dove andare: mostriamo cosa avrebbe inviato.
 addEventListener('submit',e=>{if(e.defaultPrevented)return;e.preventDefault();const out=[];for(const f of e.target.elements)if(f.name&&(!/checkbox|radio/.test(f.type)||f.checked))out.push(f.name+'='+(f.type==='password'?'***':f.value));P(0,'Modulo inviato (nessun server): '+(out.join(', ')||'senza campi con un nome'))})}
 const LIMIT=200000;

@@ -2,13 +2,14 @@
 // I file di lavoro sono quelli di LIME (S.files): i commit si costruiscono direttamente da lì.
 import {S,persist} from '../core/state.js';
 import {emit,render} from '../core/event-bus.js';
+import {hosted} from '../core/hosted.js';
 import {snapshot} from '../storage/snapshot-manager.js';
 let lib=null,loading=null,working=0;
 const repos=new Map();
 const gitBusy=()=>working>0;
 const dbName=id=>'lime-git-'+id;
 function loadLib(){if(self.limeGit)return Promise.resolve(lib=self.limeGit);
-if(window.claude||!location.protocol.startsWith('http'))return Promise.reject(new Error('Git funziona solo nell’app web o installata.'));
+if(window.claude||!hosted())return Promise.reject(new Error('Git funziona solo nell’app web o installata.'));
 return loading??=new Promise((ok,no)=>{const s=document.createElement('script');s.src='git/main.js';s.onload=()=>ok(lib=self.limeGit);s.onerror=()=>{loading=null;s.remove();no(new Error('Git non si è caricato: controlla la connessione.'))};document.head.append(s)})}
 function repo(wipe){const id=S.project.id;if(wipe||!repos.has(id))repos.set(id,new lib.FS(dbName(id),{wipe:!!wipe}));
 const fs=repos.get(id);return{fs,dir:'/repo',gitdir:'/repo/.git',cache:{}}}

@@ -40,6 +40,26 @@ Poi apri `http://localhost:5500` e lascia aperta la finestra del prompt.
 
 L'app si apre anche offline, dopo il primo avvio. L'AI cloud richiede internet.
 
+## App desktop (Windows, Linux, Mac)
+
+La stessa LIME, come programma per computer. La versione web resta com'è.
+
+**Ottenere il programma di installazione**
+1. Pubblica le modifiche su GitHub.
+2. Nel repository apri **Actions → App desktop → Run workflow**.
+3. Quando è finito (spunta verde), apri l'esecuzione e in fondo, tra gli **Artifacts**, scarica **LIME-Windows** (oppure Linux o Mac).
+4. Apri lo zip e avvia `LIME-Setup-1.0.0.exe`.
+
+Il programma non è firmato con un certificato: Windows può mostrare "Windows ha protetto il PC". Premi **Ulteriori informazioni → Esegui comunque** solo se il file viene dal tuo repository.
+
+**I tuoi progetti:** l'app ha dati suoi e parte vuota. Nel browser premi **App → Salva una copia di tutto**, poi nell'app **App → Ripristina una copia**. Nel browser non cambia niente. Chiavi e token non sono nella copia: inseriscili di nuovo.
+
+**Chiavi:** nell'app, in **AI → Provider**, puoi scegliere **Ricorda su questo computer**: restano cifrate dal sistema operativo. **Dimentica tutte** le cancella.
+
+**Differenze dal web:** non ci sono ancora gli aggiornamenti automatici (si installa la versione nuova sopra la vecchia) né il terminale locale; nell'anteprima `prompt()` non è disponibile.
+
+**Per chi sviluppa:** `npm run desktop` avvia l'app, `npm run pacchetto` crea l'installer in `release/`, `npm run test:desktop` la prova.
+
 ## Primi passi
 
 1. Apri `main.js`, cambia qualcosa e premi **Esegui**. Il risultato compare in **Console**.

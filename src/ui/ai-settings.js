@@ -1,11 +1,12 @@
 import {S,persist} from '../core/state.js';
 import {$,el,row,modal,close,confirmBox} from './components.js';
-import {on,emit} from '../core/event-bus.js';
+import {on,emit,side} from '../core/event-bus.js';
 import {TYPES,list,find,isLocal,needsKey,ready,addProvider,removeProvider,testProvider,config} from '../ai/core/provider-manager.js';
 import {TASKS,parse} from '../ai/core/router.js';
 import {ai} from '../ai/ai-engine.js';
 import {A} from '../ai/agents/agents.js';
-import {setKey,getKey,lockSave,unlock,hasVault,forget,redact} from '../ai/security/credentials.js';
+import {desktop} from '../core/hosted.js';
+import {setKey,getKey,lockSave,unlock,hasVault,forget,redact,system,restored,rememberSystem} from '../ai/security/credentials.js';
 import {month,totals,cost} from '../ai/usage/usage.js';
 import {pull,remove,diagnose} from '../ai/adapters/ollama.js';
 import {CATALOG} from '../ai/local/catalog.js';
@@ -37,12 +38,14 @@ c.append(row(add));
 for(const p of list())c.append(card(row(el('span',TYPES[p.type][3],null,'logo'),el('h3',p.name)),el('small',kind(p)+' · '+(p.endpoint||'claude.ai')),el('pre',state(p)),el('pre','Modello: '+(p.model||'nessuno')),el('small',capsText(p)),
 row(el('button','Prova connessione',async e=>{e.target.textContent='Provo…';await testProvider(p.id)}),el('button','Gestisci',()=>manage(p.id)),el('button',S.ai.active===p.id?'Predefinito':'Usa',()=>{S.ai.active=p.id;save()},S.ai.active===p.id?'on':''))));
 const pass=input('','Passphrase (min. 8 caratteri)','password'),act=f=>async()=>{try{await f();msg='Fatto.'}catch(e){msg=redact(e.message)}emit('ai:config')};
-if(!window.claude)c.append(card(el('h3','Chiavi API'),el('small','Restano solo finché l’app è aperta. Per ricordarle, salvale cifrate con una passphrase. Non è il portachiavi del sistema: mentre sono sbloccate, il codice di questa pagina può leggerle.'),pass,
+if(!window.claude)c.append(card(el('h3','Chiavi API'),el('small','Restano solo finché l’app è aperta. Per ricordarle, salvale cifrate con una passphrase. Non è il portachiavi del sistema: mentre sono sbloccate, il codice di questa pagina può leggerle.'),
+...(desktop()?[el('small',system.on?'Chiavi e token sono ricordati su questo computer, protetti dal sistema. “Dimentica tutte” li cancella.':system.available?'Nell’app puoi anche ricordarli senza passphrase, protetti dal sistema operativo.':'Su questo computer non c’è un portachiavi di sistema: usa la passphrase.'),
+...(system.available&&!system.on?[el('button','Ricorda su questo computer',act(rememberSystem))]:[])]:[]),pass,
 row(el('button','Salva cifrate',act(()=>lockSave(pass.value))),...(hasVault()?[el('button','Sblocca',act(async()=>{await unlock(pass.value);retest()}))]:[]),el('button','Dimentica tutte',()=>confirmBox('Cancellare tutte le chiavi?',()=>{forget();emit('ai:config')}))),el('small',msg)))}
 async function download(p,name){if(downloads[name]?.abort)return;const d=downloads[name]={abort:new AbortController(),text:'avvio…'};emit('ai:config');let last=0;
 try{await pull(config(p),name,(s,pc)=>{d.text=s+(pc!=null?' '+pc+'%':'');d.pc=pc;if(Date.now()-last>300){last=Date.now();emit('ai:config')}},d.abort.signal);d.text='Installato';d.abort=null;await testProvider(p.id)}
 catch(e){d.text=d.abort.signal.aborted?'Annullato':'Errore: '+e.message;d.abort=null}emit('ai:config')}
-function local(c){c.append(card(el('h3','Runtime locali'),el('small','LIME non può avviare o arrestare programmi dal browser: apri tu Ollama, LM Studio o llama.cpp. '+(location.protocol==='https:'?'Per Ollama aggiungi '+location.origin+' alla variabile OLLAMA_ORIGINS e riavvialo; in LM Studio attiva CORS. Il browser può chiederti di consentire l’accesso alla rete locale.':'')),
+function local(c){c.append(card(el('h3','Runtime locali'),el('small','LIME non avvia né arresta programmi: apri tu Ollama, LM Studio o llama.cpp. '+(desktop()?'Con Ollama di solito non serve configurare nulla; in LM Studio attiva CORS.':location.protocol==='https:'?'Per Ollama aggiungi '+location.origin+' alla variabile OLLAMA_ORIGINS e riavvialo; in LM Studio attiva CORS. Il browser può chiederti di consentire l’accesso alla rete locale.':'')),
 el('button','Rileva runtime',async()=>{for(const t of['ollama','lmstudio','llamacpp']){const had=list().find(p=>p.type===t),p=had||addProvider(t);await testProvider(p.id);if(!had&&p.status!=='ok')removeProvider(p.id)}msg=list().some(p=>isLocal(p)&&p.status==='ok')?'':'Nessun runtime raggiungibile.';emit('ai:config')},'p'),el('small',msg)));
 for(const p of list().filter(isLocal)){c.append(card(el('h3',p.name),el('small',state(p)),...(p.type==='ollama'&&p.model?[el('button','Diagnosi di '+p.model,()=>runDiagnosis(p),'p'),...(reports[p.id]?[el('pre',reports[p.id])]:[])]:[]),...p.models.map(m=>row(el('button',m.id+(m.size?' · '+gb(m.size):''),()=>{p.model=m.id;S.ai.active=p.id;save()},S.ai.active===p.id&&p.model===m.id?'on':''),
 el('button','Prova',()=>{p.model=m.id;S.ai.active=p.id;save();$('center').hidden=true;$('aiview').hidden=true;$('work').hidden=false;ai('Rispondi solo per confermare che funzioni',{task:'simple'})}),
@@ -86,7 +89,9 @@ const a=find(S.ai.active);s.value=a&&ready(a)?a.id+'|'+a.model:'';s.title=S.ai.r
 function showAi(v,page){if(page)tab=page;$('aiview').hidden=!v;$('center').hidden=true;$('work').hidden=v;draw()}
 function startAiUi(){$('model').onchange=e=>{const[id,...m]=e.target.value.split('|');const p=find(id);if(p){p.model=m.join('|');S.ai.active=id;save()}};
 $('bai').onclick=()=>showAi($('aiview').hidden);on('ai:config',draw);
-draw();retest()}
+draw();retest();
+// Nell'app desktop le chiavi ricordate arrivano un attimo dopo.
+restored.then(ok=>{if(ok){retest();side()}})}
 // All'avvio ricontrolla i provider già usati: nessun modello appare pronto se il servizio è spento.
 function retest(){for(const p of list())if(p.type!=='page'&&p.status!=='nuovo'&&(!needsKey(p)||getKey(p.id,p.endpoint))){p.status='verifica';testProvider(p.id)}draw()}
 export {showAi,startAiUi};

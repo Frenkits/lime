@@ -1,10 +1,11 @@
 // Scarica Python (una volta per sessione) e apre i riquadri isolati in cui gira.
 import {note} from '../ui/notifications.js';
 import {page} from './sandbox.js';
+import {hosted} from '../core/hosted.js';
 const FILES={'pyodide.mjs':18e3,'pyodide.asm.mjs':1.25e6,'pyodide.asm.wasm':9.6e6,'python_stdlib.zip':2.55e6,'pyodide-lock.json':12e4};
 let cache=null;
 function load(){return cache??=(async()=>{
-if(!location.protocol.startsWith('http'))throw new Error('Python funziona solo nella versione online o installata di LIME.');
+if(!hosted())throw new Error('Python funziona solo nella versione online o installata di LIME.');
 note('Console','Carico Python (la prima volta si scaricano alcuni MB)…');
 const total=Object.values(FILES).reduce((a,b)=>a+b,0),out={};let done=0;
 for(const[n,size]of Object.entries(FILES)){const r=await fetch('py/'+n).catch(()=>null);

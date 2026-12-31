@@ -1,1 +1,66 @@
-{"name":"lime","type":"module","scripts":{"build":"node build.mjs","test":"node test_arch_engine.mjs && node test_ai_context.mjs && node test_diff.mjs && node test_python_map.mjs && node test_collab.mjs && python3 test.py && python3 test_app.py && python3 test_ai.py && python3 test_ollama.py && python3 test_ai_local.py && python3 test_monaco.py && python3 test_projects.py && python3 test_git.py && python3 test_plugins.py && python3 test_automations.py && python3 test_github.py && python3 test_architecture.py && python3 test_interface.py && python3 test_fixes.py && python3 test_safe.py && python3 test_keep.py && python3 test_minimap.py && python3 test_results.py && python3 test_edmini.py && python3 test_rifiniture.py && python3 test_spazio.py && python3 test_cartella.py && python3 test_apri.py && python3 test_python.py && python3 test_debug.py && python3 test_collab.py"},"devDependencies":{"@babel/parser":"^8.1.9","@isomorphic-git/lightning-fs":"4.10.5","buffer":"6.0.3","d3-force":"^3.0.1","diff3":"0.0.3","esbuild":"^0.24.0","isomorphic-git":"1.47.1","monaco-editor":"0.52.2","parse5":"^8.1.1","pyodide":"314.0.8"}}
+{
+  "name": "lime",
+  "version": "1.0.0",
+  "description": "LIME, editor di codice",
+  "author": "Frenkits",
+  "main": "desktop/main.cjs",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node test_arch_engine.mjs && node test_ai_context.mjs && node test_diff.mjs && node test_python_map.mjs && node test_collab.mjs && python3 test.py && python3 test_app.py && python3 test_ai.py && python3 test_ollama.py && python3 test_ai_local.py && python3 test_monaco.py && python3 test_projects.py && python3 test_git.py && python3 test_plugins.py && python3 test_automations.py && python3 test_github.py && python3 test_architecture.py && python3 test_interface.py && python3 test_fixes.py && python3 test_safe.py && python3 test_keep.py && python3 test_minimap.py && python3 test_results.py && python3 test_edmini.py && python3 test_rifiniture.py && python3 test_spazio.py && python3 test_cartella.py && python3 test_apri.py && python3 test_python.py && python3 test_debug.py && python3 test_collab.py",
+    "desktop": "npm run build && electron .",
+    "pacchetto": "npm run build && electron-builder --publish never",
+    "test:desktop": "npm run build && python3 test_desktop.py"
+  },
+  "devDependencies": {
+    "@babel/parser": "^8.1.9",
+    "@isomorphic-git/lightning-fs": "4.10.5",
+    "buffer": "6.0.3",
+    "d3-force": "^3.0.1",
+    "diff3": "0.0.3",
+    "electron": "^45.8.3",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.24.0",
+    "isomorphic-git": "1.47.1",
+    "monaco-editor": "0.52.2",
+    "parse5": "^8.1.1",
+    "pyodide": "314.0.8"
+  },
+  "build": {
+    "appId": "io.github.frenkits.lime",
+    "productName": "LIME",
+    "files": [
+      "desktop/**",
+      "dist/**",
+      "package.json"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "public/icon-512.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createStartMenuShortcut": true,
+      "artifactName": "LIME-Setup-${version}.${ext}"
+    },
+    "linux": {
+      "target": "AppImage",
+      "category": "Development",
+      "icon": "public/icon-512.png",
+      "syncDesktopName": true
+    },
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.developer-tools",
+      "icon": "public/icon-512.png",
+      "identity": null
+    },
+    "publish": null
+  },
+  "desktopName": "lime.desktop"
+}

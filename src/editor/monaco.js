@@ -2,6 +2,7 @@
 import {S,persist,ui} from '../core/state.js';
 import {$,el} from '../ui/components.js';
 import {on,emit,bottom} from '../core/event-bus.js';
+import {hosted} from '../core/hosted.js';
 import {setupMinimap,miniOptions,miniColors} from './minimap.js';
 import {lines,setLines,toggle,current} from '../python/breakpoints.js';
 let monaco=null,editor=null,shown='',syncing=false;
@@ -44,7 +45,7 @@ const action=id=>()=>{if(!editor)return emit('notice','Funzione disponibile solo
 const load=(tag,attrs)=>new Promise((ok,no)=>{const e=Object.assign(document.createElement(tag),attrs);e.onload=ok;e.onerror=no;document.head.append(e)});
 async function startMonaco({save,palette}){
 // Non in claude.ai, né da file, né su schermi touch: lì l'editor semplice funziona meglio.
-if(window.claude||!location.protocol.startsWith('http')||matchMedia('(pointer: coarse)').matches)return;
+if(window.claude||!hosted()||matchMedia('(pointer: coarse)').matches)return;
 try{await Promise.all([load('link',{rel:'stylesheet',href:'monaco/main.css'}),load('script',{src:'monaco/main.js'})]);monaco=window.limeMonaco;
 const js=monaco.languages.typescript.javascriptDefaults;
 js.setCompilerOptions({allowJs:true,checkJs:true,allowNonTsExtensions:true,noImplicitAny:false,strict:false,target:monaco.languages.typescript.ScriptTarget.ES2020});
