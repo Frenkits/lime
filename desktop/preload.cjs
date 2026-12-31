@@ -3,4 +3,9 @@
 const {contextBridge,ipcRenderer}=require('electron');
 contextBridge.exposeInMainWorld('limeDesktop',Object.freeze({
 platform:process.platform,
-secrets:Object.freeze({status:()=>ipcRenderer.invoke('secrets:status'),save:text=>ipcRenderer.invoke('secrets:save',String(text)),load:()=>ipcRenderer.invoke('secrets:load'),clear:()=>ipcRenderer.invoke('secrets:clear')})}));
+secrets:Object.freeze({status:()=>ipcRenderer.invoke('secrets:status'),save:text=>ipcRenderer.invoke('secrets:save',String(text)),load:()=>ipcRenderer.invoke('secrets:load'),clear:()=>ipcRenderer.invoke('secrets:clear')}),
+// Terminale Locale: la pagina chiede, il sistema conferma.
+terminal:Object.freeze({status:()=>ipcRenderer.invoke('terminal:status'),enable:()=>ipcRenderer.invoke('terminal:enable'),disable:()=>ipcRenderer.invoke('terminal:disable'),folder:()=>ipcRenderer.invoke('terminal:folder'),
+run:(tab,command)=>ipcRenderer.invoke('terminal:run',{tab:Number(tab),command:String(command)}),input:(id,text)=>ipcRenderer.invoke('terminal:input',{id:Number(id),text:String(text)}),
+stop:id=>ipcRenderer.invoke('terminal:stop',Number(id)),revoke:id=>ipcRenderer.invoke('terminal:revoke',Number(id)),tools:()=>ipcRenderer.invoke('terminal:tools'),
+listen:callback=>{ipcRenderer.on('terminal:event',(_,event)=>callback(event))}})}));

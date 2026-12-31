@@ -2,6 +2,8 @@
 // proprio (app://lime). La pagina non ha accesso al sistema: può solo ciò che è elencato qui e nel preload.
 const {app,BrowserWindow,Menu,protocol,ipcMain,safeStorage,shell,session,dialog}=require('electron');
 const path=require('node:path'),fs=require('node:fs');
+const terminal=require('./terminal.cjs');
+let local=null;
 const ROOT=path.join(__dirname,'..','dist'),HOME='app://lime/';
 protocol.registerSchemesAsPrivileged([{scheme:'app',privileges:{standard:true,secure:true,supportFetchAPI:true,stream:true,codeCache:true}}]);
 // Solo per i test: dati in una cartella a parte.
@@ -38,7 +40,9 @@ win.webContents.setWindowOpenHandler(({url})=>{outside(url);return{action:'deny'
 win.webContents.on('will-navigate',(e,url)=>{if(!ours(url)){e.preventDefault();outside(url)}});
 // Il browser chiederebbe "lasciare la pagina?" quando c'è qualcosa non salvato: qui va chiesto a mano.
 win.webContents.on('will-prevent-unload',e=>{const choice=dialog.showMessageBoxSync(win,{type:'warning',buttons:['Resta','Chiudi comunque'],defaultId:0,cancelId:0,message:'Ci sono modifiche non ancora salvate.'});if(choice===1)e.preventDefault()});
-win.on('closed',()=>win=null);
+win.on('closed',()=>{local?.off();win=null});
+win.webContents.on('did-start-navigation',(e)=>{if(e.isMainFrame&&!e.isSameDocument)local?.off()});
+win.webContents.on('render-process-gone',()=>local?.off());
 win.loadURL(HOME+(process.env.LIME_QUERY||''))}
 function menu(){Menu.setApplicationMenu(Menu.buildFromTemplate([...(process.platform==='darwin'?[{role:'appMenu'}]:[]),
 {role:'editMenu',label:'Modifica'},{label:'Vista',submenu:[{role:'resetZoom',label:'Zoom normale'},{role:'zoomIn',label:'Ingrandisci'},{role:'zoomOut',label:'Riduci'},{role:'togglefullscreen',label:'Schermo intero'}]},{role:'windowMenu',label:'Finestra'}]))}
@@ -48,5 +52,5 @@ app.on('second-instance',()=>{if(!win)return;if(win.isMinimized())win.restore();
 app.whenReady().then(()=>{protocol.handle('app',serve);
 session.defaultSession.setPermissionRequestHandler((wc,permission,done,details)=>done(ALLOWED.has(permission)&&details.isMainFrame!==false&&ours(details.requestingUrl)));
 session.defaultSession.setPermissionCheckHandler((wc,permission,origin,details)=>ALLOWED.has(permission)&&details.isMainFrame!==false&&ours(origin));
-session.defaultSession.setSpellCheckerEnabled(false);secrets();menu();createWindow();app.on('activate',()=>{if(!win)createWindow()})});
+session.defaultSession.setSpellCheckerEnabled(false);secrets();local=terminal({handle,window:()=>win});menu();createWindow();app.on('activate',()=>{if(!win)createWindow()})});
 app.on('window-all-closed',()=>{if(process.platform!=='darwin')app.quit()})}

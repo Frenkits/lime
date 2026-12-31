@@ -48,7 +48,7 @@ La stessa LIME, come programma per computer. La versione web resta com'è.
 1. Pubblica le modifiche su GitHub.
 2. Nel repository apri **Actions → App desktop → Run workflow**.
 3. Quando è finito (spunta verde), apri l'esecuzione e in fondo, tra gli **Artifacts**, scarica **LIME-Windows** (oppure Linux o Mac).
-4. Apri lo zip e avvia `LIME-Setup-1.0.0.exe`.
+4. Apri lo zip e avvia `LIME-Setup-1.1.0.exe`.
 
 Il programma non è firmato con un certificato: Windows può mostrare "Windows ha protetto il PC". Premi **Ulteriori informazioni → Esegui comunque** solo se il file viene dal tuo repository.
 
@@ -56,7 +56,23 @@ Il programma non è firmato con un certificato: Windows può mostrare "Windows h
 
 **Chiavi:** nell'app, in **AI → Provider**, puoi scegliere **Ricorda su questo computer**: restano cifrate dal sistema operativo. **Dimentica tutte** le cancella.
 
-**Differenze dal web:** non ci sono ancora gli aggiornamenti automatici (si installa la versione nuova sopra la vecchia) né il terminale locale; nell'anteprima `prompt()` non è disponibile.
+**Differenze dal web:** non ci sono ancora gli aggiornamenti automatici (si installa la versione nuova sopra la vecchia) nell'anteprima `prompt()` non è disponibile.
+
+### Terminale Locale
+
+Nel pannello in basso ci sono due terminali distinti: **Terminale** è la Sandbox di sempre (lavora solo sui file del progetto), **Locale** esegue comandi veri sul tuo computer e c'è solo nell'app.
+
+1. Apri la scheda **Locale** e premi **Attiva il Terminale Locale**.
+2. Leggi l'avviso, premi **Attiva** e scegli la cartella di lavoro.
+3. Scrivi un comando (es. `npm -v`) e premi Invio. LIME chiede conferma: **Esegui una volta**, **Consenti per questa sessione** (solo quel comando preciso, in quella cartella) o **Annulla**.
+
+- Se un programma fa una domanda, scrivi la risposta nella stessa casella. **Ferma** o **Ctrl+C** lo chiudono insieme ai processi che ha avviato.
+- **+** apre altri terminali; sotto c'è l'elenco dei processi attivi. **Permessi** mostra i comandi consentiti e li revoca. **Strumenti** dice quali tra node, npm, python, pip e git sono installati.
+- `cd` si muove solo dentro la cartella scelta. I comandi invece, una volta confermati, hanno i permessi del tuo utente: la cartella è il punto di partenza, non una gabbia.
+- Chiudendo l'app, ricaricandola o premendo **Spegni** i programmi vengono chiusi, i permessi cancellati e il terminale torna spento.
+- AI, plugin, automazioni, anteprima e codice Python non possono usarlo.
+- Non è un terminale completo: i programmi a tutto schermo (editor testuali, menu con le frecce) non funzionano. Usa le opzioni senza domande, per esempio `npm init -y`.
+- I file della cartella non compaiono nell'Explorer di LIME: arriveranno con il collegamento alle cartelle (fase 3).
 
 **Per chi sviluppa:** `npm run desktop` avvia l'app, `npm run pacchetto` crea l'installer in `release/`, `npm run test:desktop` la prova.
 
@@ -97,7 +113,7 @@ Il programma non è firmato con un certificato: Windows può mostrare "Windows h
 | Snapshot | Crea e ripristina copie del progetto |
 | Stile | Cambia colore principale e dimensione del codice |
 
-**Pannello in basso**: Console, Terminale, Problemi, Anteprima, Attività AI, Collaborazione.
+**Pannello in basso**: Console, Terminale, Locale, Problemi, Anteprima, Attività AI, Collaborazione.
 
 La barra laterale si allarga trascinandone l'angolo, il pannello in basso trascinando la linea sopra di esso. Il pannello in basso si chiude con **▾** e si riapre da solo quando arriva un risultato. Sugli schermi piccoli la barra laterale si apre con **☰** sopra il contenuto.
 
@@ -276,6 +292,8 @@ Apri un file `.py` e premi **Debug** (in alto). Il programma si ferma davvero e 
 Funziona su Chrome ed Edge aggiornati. Il codice resta isolato come con **Esegui**: niente internet e niente accesso ai dati di LIME. Non c'è un pulsante "Pausa": per fermare un programma che gira senza incontrare breakpoint usa **Ferma**. Il JavaScript non ha ancora un debugger in LIME: usa quello del browser (`F12`).
 
 ## Terminale
+
+Questo è il terminale Sandbox. I comandi veri sul computer stanno nella scheda [Locale dell'app desktop](#terminale-locale).
 
 Lavora sui file del progetto LIME, **non** sul tuo computer.
 
