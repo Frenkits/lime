@@ -46,9 +46,9 @@ La stessa LIME, come programma per computer. La versione web resta com'è.
 
 **Ottenere il programma di installazione**
 1. Pubblica le modifiche su GitHub.
-2. Nel repository apri **Actions → App desktop → Run workflow**.
+2. Crea un tag (`git tag v1.2.0`, poi `git push origin v1.2.0`) oppure apri **Actions → App desktop → Run workflow**. Prima vengono eseguite le prove: se una fallisce (dopo un secondo tentativo), il programma non viene creato.
 3. Quando è finito (spunta verde), apri l'esecuzione e in fondo, tra gli **Artifacts**, scarica **LIME-Windows** (oppure Linux o Mac).
-4. Apri lo zip e avvia `LIME-Setup-1.1.0.exe`.
+4. Apri lo zip e avvia `LIME-Setup-1.1.1.exe` (il numero è quello di `package.json`).
 
 Il programma non è firmato con un certificato: Windows può mostrare "Windows ha protetto il PC". Premi **Ulteriori informazioni → Esegui comunque** solo se il file viene dal tuo repository.
 

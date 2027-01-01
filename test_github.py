@@ -75,7 +75,7 @@ try:
     def console(t):
         g.click('#btabs >> text=Console');said(t)
     def term(cmd,expect):
-        g.click('#btabs >> text=Terminale');g.evaluate("document.querySelector('#out').replaceChildren()");g.fill('#cli',cmd);g.press('#cli','Enter');said(expect);g.wait_for_timeout(150)
+        g.click('#btabs >> text=Terminale');g.fill('#cli','clear');g.press('#cli','Enter');g.wait_for_timeout(100);g.fill('#cli',cmd);g.press('#cli','Enter');said(expect);g.wait_for_timeout(150)
     def commit(msg):
         g.fill('#side input[aria-label="Messaggio del commit"]',msg);g.press('#side input[aria-label="Messaggio del commit"]','Enter');btn(msg).wait_for()
     g.click('#views >> text=Git');btn('Collega GitHub').click()

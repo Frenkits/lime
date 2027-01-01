@@ -1,4 +1,5 @@
-# Crea l'app desktop per Windows, Linux e Mac. Si avvia a mano (Actions > App desktop > Run workflow).
+# Crea l'app desktop per Windows, Linux e Mac, solo se le prove passano.
+# Si avvia con un tag (git tag v1.2.0) o a mano (Actions > App desktop > Run workflow).
 # Non pubblica niente: i programmi di installazione restano tra gli "Artifacts" dell'esecuzione.
 name: App desktop
 on:
@@ -8,7 +9,27 @@ on:
 permissions:
   contents: read
 jobs:
+  prove:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - run: npm ci
+      - run: pip install playwright==1.63.0 pillow
+      - run: playwright install --with-deps chromium
+      - run: sudo apt-get install -y xvfb
+      # Senza questo Electron non si avvia sulle macchine Ubuntu di GitHub.
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: npm run build
+      - run: xvfb-run -a node tests/ci.mjs
   app:
+    needs: prove
     strategy:
       fail-fast: false
       matrix:
@@ -21,14 +42,14 @@ jobs:
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - run: npm ci
       - run: npm run build
       - run: npx electron-builder --publish never
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.nome }}
           path: ${{ matrix.file }}

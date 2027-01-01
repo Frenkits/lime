@@ -1,5 +1,5 @@
 # Python in LIME: eseguito davvero nel browser di prova, compresi i tentativi di uscire dall'isolamento.
-import subprocess,time,json,threading,http.server
+import os,subprocess,time,json,threading,http.server
 from playwright.sync_api import sync_playwright
 srv=subprocess.Popen(['python3','-m','http.server','8820','-d','dist'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);time.sleep(1)
 # Un server "spia": se il codice Python riesce a chiamare fuori, qui resta traccia.
@@ -126,8 +126,11 @@ print("fine spia")
     # --- nuovo progetto Python, offline ---
     g.select_option('#project','+new');g.fill('dialog input','Il mio python');g.select_option('dialog select','Script Python');g.click('dialog button:has-text("Crea progetto")');g.wait_for_timeout(800)
     ok('modello Script Python',sorted(state()['files'])==['main.py','saluti.py'] and state()['active']=='main.py')
-    g.wait_for_timeout(1500);c.set_offline(True);g.reload();g.wait_for_selector('#ed.mon .view-lines');g.wait_for_timeout(800)
-    clear();run('main.py');g.locator('dialog[open] input').wait_for(timeout=60000);g.fill('dialog input','Linus');g.press('dialog input','Enter');wait_out('Ciao Linus!')
-    ok('dopo il primo uso funziona senza internet',True);c.set_offline(False)
+    # Riguarda solo il sito: l'app legge questi file dal disco. Nella creazione dell'app si salta.
+    if os.environ.get('LIME_APP_CI'):print('SALTATA: il sito senza internet (non riguarda l’app)',flush=True)
+    else:
+        g.wait_for_timeout(1500);c.set_offline(True);g.reload();g.wait_for_selector('#ed.mon .view-lines');g.wait_for_timeout(800)
+        clear();run('main.py');g.locator('dialog[open] input').wait_for(timeout=60000);g.fill('dialog input','Linus');g.press('dialog input','Enter');wait_out('Ciao Linus!')
+        ok('dopo il primo uso funziona senza internet',True);c.set_offline(False)
     ok('nessun errore',not E)
 finally:srv.kill();spy.shutdown()
