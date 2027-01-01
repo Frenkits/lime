@@ -132,4 +132,4 @@ function startCollab(cancel){claimAbort=cancel;
 $('grip').addEventListener('pointerdown',()=>{if(big){big=false;bottom()}});$('bcollab').onclick=()=>{S.collab.on=!S.collab.on;save();if(S.collab.on){show();if(S.collab.team.members.length<2)teamDialog()}};
 on('panel:extra',o=>{if(S.set.noBot)big=false; // chiuso con la freccia: si riapre alla misura normale
 $('bot').classList.toggle('big',big&&ui.tab==='Collaborazione');if(ui.tab==='Collaborazione')draw(o)});on('project:switched',()=>{open=true;interrupted()});paintToggle();interrupted()}
-export {startCollab,ask,start};
+export {startCollab,ask,start,add,show};

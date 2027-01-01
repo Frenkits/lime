@@ -295,7 +295,15 @@ Funziona su Chrome ed Edge aggiornati. Il codice resta isolato come con **Esegui
 
 Un secondo modo di organizzare la collaborazione: disegni chi fa cosa. Si apre da **Collaborazione → Lavagna a blocchi** o da **Comandi (Ctrl+K) → Lavagna delle AI a blocchi**.
 
-> In questa fase la lavagna si disegna, si controlla e si salva. **▶ Avvia** arriverà con la fase 2: per ora nessun modello viene chiamato.
+**▶ Avvia** mostra prima chi lavora, quali file riceve, quante chiamate al massimo e cosa va online; poi le AI lavorano seguendo le frecce.
+
+- I blocchi si illuminano; cliccane uno per leggere **cosa ha ricevuto e cosa ha risposto**.
+- **Pausa** (le chiamate già partite finiscono), **Concludi ora**, **Ferma** e un campo per scrivere alle AI che devono ancora lavorare.
+- Se un blocco non risponde, LIME si ferma e chiede: riprova, salta o ferma. Il modello non viene mai sostituito.
+- Chi ha il ruolo Controlla giudica e rimanda indietro, ma non modifica i file.
+- Risposta e domanda restano nella scheda **Collaborazione**. Le modifiche ai file si vedono a confronto e si applicano solo se le approvi.
+- Se due blocchi cambiano lo stesso file in modo diverso e nessuno le unisce, quel file non viene proposto e LIME lo dice.
+- Il registro dei blocchi resta finché LIME è aperto.
 
 - **Blocchi:** la Richiesta (quello che scrivi tu) e fino a 8 AI. Cliccane uno per scegliere nome, modello (LOCALE o ONLINE), ruolo, istruzioni, file che può vedere e se può proporre modifiche.
 - **Frecce:** trascina il pallino di un blocco su un altro. *Passa il lavoro*; *controllato da* (il secondo può rimandare indietro, da 1 a 3 giri); *consulta* (una domanda e una risposta).

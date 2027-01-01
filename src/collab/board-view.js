@@ -1,16 +1,25 @@
 // La lavagna delle AI a schermo: griglia, blocchi, collegamenti, minimappa e pannello.
-// In questa fase si disegna e si controlla lo schema: nessun modello viene chiamato.
+// Quando si preme Avvia, le AI lavorano seguendo le frecce (il motore è in board-engine.js).
 import {S,persist} from '../core/state.js';
 import {on,emit} from '../core/event-bus.js';
 import {$,el,row,modal,close,confirmBox} from '../ui/components.js';
-import {find,list,ready,isLocal} from '../ai/core/provider-manager.js';
+import {find,list,ready,isLocal,complete} from '../ai/core/provider-manager.js';
 import {parse,taskOf} from '../ai/core/router.js';
-import {choose} from '../ai/context.js';
+import {choose,tokens} from '../ai/context.js';
+import {claim,release,propose,pending,isBusy,cancel} from '../ai/ai-engine.js';
+import {month} from '../ai/usage/usage.js';
+import {note} from '../ui/notifications.js';
+import {runBoard} from './board-engine.js';
 import {redact} from '../ai/security/credentials.js';
 import {KEY} from '../storage/backup.js';
-import {ROLES,LINKS,TEMPLATES,START,MAX,NODE,empty,newNode,fromTemplate,refuse,order,inspect,calls,visible,estimate,cleanBoard} from './board.js';
+import {ROLES,LINKS,TEMPLATES,START,MAX,NODE,empty,newNode,fromTemplate,refuse,order,inspect,calls,visible,estimate,works,cleanBoard} from './board.js';
 const GRID=20,START_H=70;
-let root=null,ui={},sel=null,view={x:0,y:0,k:1},undo=[],redo=[],drag=null,draft=null;
+const STATUS={waiting:'in attesa',working:'sta lavorando…',review:'lo stanno controllando…',done:'✓ finito',failed:'✗ non risponde',skipped:'saltato'};
+let root=null,ui={},sel=null,view={x:0,y:0,k:1},undo=[],redo=[],drag=null,draft=null,run=null,chat=null;
+const running=()=>!!run&&!run.over;
+// L'esecuzione che si sta guardando, se è quella dello schema aperto.
+const shown=()=>run&&run.project===S.project.id&&run.name===S.boards?.now?run:null;
+const locked=()=>running()&&(emit('notice','Le AI stanno lavorando: per modificare lo schema aspetta la fine o premi “Ferma”.'),true);
 const scrub=t=>redact(String(t)).replace(new RegExp(KEY.source,'g'),'***');
 const div=(cls,...c)=>{const d=el('div','',null,cls);d.append(...c);return d};
 const SVG=(tag,attrs)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const[k,v]of Object.entries(attrs))e.setAttribute(k,v);return e};
@@ -30,14 +39,14 @@ const height=id=>id===START?START_H:NODE.h;
 const title=id=>id===START?'Richiesta':node(id)?.name||id;
 // --- modifiche, con Annulla e Ripeti ---
 function remember(){undo.push(JSON.stringify(board()));if(undo.length>100)undo.shift();redo=[]}
-function change(fn){remember();fn(board());persist();draw()}
-function step(from,to){if(!from.length)return;to.push(JSON.stringify(board()));S.boards.all[S.boards.now]=JSON.parse(from.pop());if(sel?.node&&sel.node!==START&&!node(sel.node))sel=null;if(sel?.edge&&!edgeOf(sel.edge))sel=null;persist();draw()}
+function change(fn){if(locked())return;remember();fn(board());persist();draw()}
+function step(from,to){if(!from.length||locked())return;to.push(JSON.stringify(board()));S.boards.all[S.boards.now]=JSON.parse(from.pop());if(sel?.node&&sel.node!==START&&!node(sel.node))sel=null;if(sel?.edge&&!edgeOf(sel.edge))sel=null;persist();draw()}
 const reset=()=>{undo=[];redo=[];sel=null};
 const key=e=>e.from+'>'+e.to;
 const edgeOf=k=>board().edges.find(e=>key(e)===k);
 function freeSpot(x,y){const b=board();x=Math.round(x/GRID)*GRID;y=Math.round(y/GRID)*GRID;
 while(b.nodes.some(n=>Math.abs(n.x-x)<NODE.w&&Math.abs(n.y-y)<NODE.h)||Math.abs(b.pos.x-x)<NODE.w&&Math.abs(b.pos.y-y)<NODE.h)y+=NODE.h+GRID;return{x,y}}
-function add(role){if(board().nodes.length>=MAX)return emit('notice','Al massimo '+MAX+' blocchi AI per schema.');
+function add(role){if(locked())return;if(board().nodes.length>=MAX)return emit('notice','Al massimo '+MAX+' blocchi AI per schema.');
 const r=ui.stage.getBoundingClientRect(),at=freeSpot((r.width/2-view.x)/view.k-NODE.w/2,(r.height/2-view.y)/view.k-NODE.h/2);
 change(b=>{const n=newNode(b,role,at.x,at.y);b.nodes.push(n);sel={node:n.id}})}
 function duplicate(){const n=sel?.node&&node(sel.node);if(!n)return emit('notice','Seleziona un blocco da duplicare.');
@@ -47,7 +56,7 @@ function removeSelected(){if(sel?.edge)return change(b=>{b.edges=b.edges.filter(
 if(!sel?.node||sel.node===START)return emit('notice','Seleziona un blocco o una freccia da eliminare. La Richiesta resta sempre.');
 change(b=>{b.nodes=b.nodes.filter(n=>n.id!==sel.node);b.edges=b.edges.filter(e=>e.from!==sel.node&&e.to!==sel.node);sel=null})}
 function link(from,to,type){const no=refuse(board(),from,to,type);if(no)return emit('notice',no);change(b=>{b.edges.push({from,to,type,rounds:2});sel={edge:from+'>'+to}})}
-function askLink(from,to){const types=Object.entries(LINKS).map(([k,v])=>[k,v,refuse(board(),from,to,k)]);
+function askLink(from,to){if(locked())return;const types=Object.entries(LINKS).map(([k,v])=>[k,v,refuse(board(),from,to,k)]);
 if(types.every(t=>t[2]))return emit('notice',types[0][2]);
 const what={pass:'“'+title(to)+'” riceve il risultato di “'+title(from)+'”.',check:'“'+title(to)+'” controlla “'+title(from)+'” e può rimandargli il lavoro.',consult:'“'+title(from)+'” può chiedere un parere a “'+title(to)+'”.'};
 modal(el('b',title(from)+' → '+title(to)),...types.filter(t=>!t[2]).map(([k,v])=>{const b=el('button','',()=>{close();link(from,to,k)},'bd-choice');b.style.borderLeftColor=v.color;b.append(el('b',v.label),el('small',what[k]));return b}),row(el('button','Annulla',close)))}
@@ -92,6 +101,7 @@ if(m)head.append(el('span',m.local?'LOCALE':'ONLINE',null,'bd-badge'+(m.local?''
 box.append(head,el('b',n.name),el('small',m?m.name:n.m?'modello non disponibile':'scegli un modello',null,m&&available(n.m)?'':'del'))}
 else box.append(el('b','▶ Richiesta'),el('small',b.request.trim()||'scrivi cosa vuoi'));
 box.ariaLabel=n?n.name+', '+ROLES[n.role].label:'Richiesta';
+const r=shown()?.nodes.get(id);if(r){box.classList.add('st-'+r.status);box.append(el('span',STATUS[r.status],null,'bd-state'));box.ariaLabel+=', '+STATUS[r.status]}
 const port=button('',null,'Trascina su un altro blocco per collegarlo','bd-port');port.tabIndex=-1;box.append(port);return box}
 function canvas(){const had=document.activeElement?.closest?.('.bd-node')?.dataset.id;ui.nodes.replaceChildren(card(START),...board().nodes.map(n=>card(n.id)));drawEdges();minimap();
 if(had)ui.nodes.querySelector('[data-id="'+had+'"]')?.focus({preventScroll:true})}
@@ -140,9 +150,80 @@ el('b','Cosa esce dal computer'),el('small',!cloud.length?'Nessun blocco online 
 ...(secret.length?[el('small','Attenzione: in '+secret.join(', ')+' sembra esserci una chiave o un token.',null,'del')]:[]),
 el('p','Trascina i blocchi per spostarli. Trascina il pallino di un blocco su un altro per collegarli.')]}
 function panel(){const n=sel?.node&&sel.node!==START&&node(sel.node),e=sel?.edge&&edgeOf(sel.edge),top=ui.panel.scrollTop,same=ui.panel.dataset.of===JSON.stringify(sel);
-ui.panel.replaceChildren(...(n?nodePanel(n):sel?.node===START?startPanel():e?edgePanel(e):summary()),...(sel?[el('button','Controlli dello schema',()=>select(null))]:[]));
+const r=shown(),typing=document.activeElement===say;
+ui.panel.replaceChildren(...(r?runPanel(r,n):n?nodePanel(n):sel?.node===START?startPanel():e?edgePanel(e):summary()),...(sel?[el('button',r?'Torna al riepilogo':'Controlli dello schema',()=>select(null))]:[]));
+if(typing&&say.isConnected)say.focus()
 ui.panel.dataset.of=JSON.stringify(sel);ui.panel.scrollTop=same?top:0}
 function draw(){if(!root||root.hidden)return;toolbar();canvas();panel()}
+// --- esecuzione ---
+const say=el('input','');say.ariaLabel='Messaggio alle AI';say.placeholder='Scrivi alle AI che devono ancora lavorare (Invio)';
+say.onkeydown=e=>{if(e.key!=='Enter'||e.isComposing)return;e.preventDefault();const v=scrub(say.value.trim()).slice(0,2000);if(!v||!running())return;say.value='';run.notes.push(v);chat.add({kind:'user',text:v,phase:'Intervento'});run.info.push('Tu: '+v);panel()};
+// Più eventi insieme ridisegnano una volta sola.
+let pendingPaint=false,paintedBar='';
+function repaint(){if(pendingPaint)return;pendingPaint=true;setTimeout(()=>{pendingPaint=false;if(!root||root.hidden)return;
+const state=String([running(),run?.paused,run?.finish]);if(state!==paintedBar){paintedBar=state;toolbar()}canvas();panel()},30)}
+function pause(){if(!running())return;if(run.paused){run.paused=false;run.resume()}else{run.paused=true;run.gate=new Promise(ok=>run.resume=ok)}repaint()}
+function finishNow(){if(!running())return;run.finish=true;if(run.paused)pause();repaint()}
+function stop(){if(!running())return;if(run.paused)pause();cancel()}
+// Prima di partire: chi lavora, cosa riceve, quanto si chiama e cosa va online.
+function confirmStart(b,seen){return new Promise(answer=>{const count=calls(b),total=[...count.values()].reduce((a,c)=>a+c,0),online=new Set(),local=new Set();let sum=0;
+const rows=b.nodes.map(n=>{const m=info(n.m),files=visible(n,seen,S.active),est=estimate(b,n,JSON.stringify(files.map(f=>seen[f])).length,count.get(n.id));sum+=est;for(const f of files)(m.local?local:online).add(f);
+return el('pre',n.name+' · '+m.name+'\n'+(m.local?'sul tuo PC':'ONLINE')+' · fino a '+count.get(n.id)+' chiamate · circa '+est.toLocaleString('it')+' token\nFile: '+(files.join(', ')||'nessuno'))});
+const cloud=b.nodes.filter(n=>!info(n.m).local),secret=[...online].filter(f=>KEY.test(seen[f])),left=S.limits.requests?S.limits.requests-month().filter(u=>!u.local).length:Infinity;
+const cloudCalls=cloud.reduce((a,n)=>a+count.get(n.id),0),warn=t=>el('small',t,null,'del');
+const heavy=new Set(b.nodes.filter(n=>info(n.m).local).map(n=>n.m)).size>1;
+let done=false;const closed=()=>{if(!$('dlg').open)end(false)},end=v=>{if(done)return;done=true;$('dlg').removeEventListener('close',closed);close();answer(v)};
+modal(el('b','Prima di partire'),div('collabsum',...rows,el('p','In tutto: al massimo '+total+' chiamate, circa '+sum.toLocaleString('it')+' token (stima grossolana).'),
+...(cloud.length&&local.size?[warn('Ciò che scrivono i modelli locali, codice compreso, può arrivare anche ai servizi online.')]:[]),
+...(secret.length?[warn('Attenzione: in '+secret.join(', ')+' sembra esserci una chiave o un token, che verrebbe inviato online.')]:[]),
+...(heavy?[el('small','Con più modelli locali diversi serve memoria: lavorano uno alla volta e può volerci molto.')]:[]),
+...(cloudCalls>left?[warn('Il limite mensile di richieste potrebbe fermare tutto a metà (ne restano '+Math.max(0,left)+').')]:[])),
+row(el('button','Annulla',()=>end(false)),el('button','Avvia',()=>end(true),'p')));$('dlg').addEventListener('close',closed)})}
+async function start(){if(running())return;if(isBusy())return emit('notice','C’è già una richiesta in corso: attendi o annullala.');
+const name=S.boards.now,b=structuredClone(board()),{errors}=inspect(b,available);
+if(errors.length){select(null);run=null;draw();return emit('notice','Lo schema non è pronto: '+errors[0].text)}
+const active=S.active,seen=choose(S.files,{active,goal:b.request,task:taskOf(b.request),scope:S.ai.scope}).seen,base={...S.files},project=S.project.id;
+if(!await confirmStart(b,seen))return;
+if(S.project.id!==project)return;
+const request=scrub(b.request.trim()),ctl=claim('Lavagna AI: '+request.slice(0,60));if(!ctl)return emit('notice','C’è già una richiesta in corso: attendi o annullala.');
+b.request=request;
+const me=run={name,project,nodes:new Map(b.nodes.map(n=>[n.id,{status:'waiting',log:[],writing:0}])),notes:[],info:[],paused:false,finish:false,question:null,over:false,result:null,error:'',open:new Set()};
+sel=null;chat.add({kind:'user',text:request});chat.add({kind:'info',text:'Lavagna “'+name+'” avviata: '+b.nodes.map(n=>n.name+' ('+info(n.m).name+')').join(', ')+'.'});S.chatRunning=true;persist();draw();
+const ollama=new Set(b.nodes.filter(n=>find(parse(n.m).id)?.type==='ollama').map(n=>n.m));
+const call=async(n,system,prompt)=>{const at=parse(n.m),state=me.nodes.get(n.id);state.writing=0;
+const r=await complete(at.id,at.model,{system,prompt,expect:tokens(prompt.length)+1024,signal:ctl.signal,timeout:300,keepAlive:ollama.size>1?0:undefined,onThink:()=>{},
+onText:t=>{state.writing=tokens(t.length);const s=ui.nodes.querySelector('[data-id="'+n.id+'"] .bd-state');if(s&&shown()===me)s.textContent='scrive… '+state.writing+' token'}});
+if(r.truncated)throw new Error('risposta troncata (modello o richiesta troppo grandi).');return r.text};
+const onEvent=e=>{const state=e.node&&me.nodes.get(e.node.id);
+if(e.type==='status')state.status=e.status;
+else if(e.type==='call'){if(!['review'].includes(state.status)||e.phase!=='Lavoro')state.status='working';state.log.push({phase:e.phase,received:scrub(e.system+'\n\n'+e.prompt),reply:'',error:''})}
+else if(e.type==='reply'||e.type==='error'){const entry=state.log.findLast(x=>x.phase===e.phase&&!x.reply&&!x.error);if(entry)entry[e.type==='reply'?'reply':'error']=scrub(e.text).slice(0,20000)}
+else if(e.type==='info')me.info.push(e.text);repaint()};
+const control={aborted:()=>ctl.signal.aborted,finishNow:()=>me.finish,takeNotes:()=>me.notes.splice(0),wait:()=>me.paused?me.gate:undefined,
+onFail:(n,phase,message)=>new Promise(ok=>{const answer=v=>{me.question=null;repaint();ok(v)};me.question={node:n,message:scrub(message),answer};sel=null;
+if(root.hidden&&S.project.id===me.project)openBoard();emit('notice','Lavagna AI: “'+n.name+'” non risponde. Scegli cosa fare.');repaint()})};
+// "Ferma" (da qui o da un'altra parte di LIME) sblocca anche la pausa e le domande in sospeso.
+ctl.signal.addEventListener('abort',()=>{if(me.paused){me.paused=false;me.resume()}me.question?.answer('stop')});
+try{const r=await runBoard({board:b,base,seenBy:n=>Object.fromEntries(visible(n,seen,active).map(f=>[f,base[f]])),isLocal:n=>info(n.m)?.local,call,on:onEvent,control});
+const extra=[r.dissent.length?'Non tutti sono d’accordo:\n'+r.dissent.map(d=>'- '+d.who+': '+d.why).join('\n'):'',r.conflicts.length?'Versioni diverse e non unite, quindi non proposte: '+r.conflicts.join(', ')+'.':'',
+r.failed.length?'Modifiche non applicabili, quindi non proposte: '+r.failed.join(', ')+'.':'',r.skipped.length?'Blocchi saltati: '+r.skipped.join(', ')+'.':''].filter(Boolean).join('\n\n');
+me.result={answer:scrub(r.answer),extra:scrub(extra),files:r.files.map(f=>f.name)};
+chat.add({kind:'final',text:r.answer+(extra?'\n\n'+extra:'')});
+if(r.files.length)propose({note:'Modifiche proposte dalla lavagna “'+name+'”. La spiegazione è nella scheda “Collaborazione”.',files:r.files,collab:true,base:Object.fromEntries(r.files.filter(f=>Object.hasOwn(base,f.name)).map(f=>[f.name,base[f.name]]))});
+note('Attività AI','Lavagna conclusa'+(r.files.length?': c’è una proposta da approvare.':'.'))}
+catch(e){me.error=e.cancelled||ctl.signal.aborted?'Fermata. Nessun file è stato modificato.':'Non riuscita: '+scrub(e.message)+' Nessun file è stato modificato.';chat.add({kind:'error',text:'Lavagna. '+me.error})}
+for(const s of me.nodes.values())if(s.status==='working'||s.status==='review'||s.status==='waiting')s.status='skipped';
+me.over=true;release();S.chatRunning=false;persist();emit('ai:config');repaint()}
+function runPanel(r,n){const text=(label,value,key)=>{const d=el('details','');d.open=r.open.has(key);d.ontoggle=()=>d.open?r.open.add(key):r.open.delete(key);d.append(el('summary',label),el('pre',value,null,'bd-text'));return d};
+const q=r.question?[div('bd-question',el('b','“'+r.question.node.name+'” non risponde'),el('small',r.question.message,null,'del'),el('small','Il modello non viene sostituito. Cosa faccio?'),row(el('button','Riprova',()=>r.question.answer('retry'),'p'),el('button','Salta questo blocco',()=>r.question.answer('skip')),el('button','Ferma tutto',stop)))]:[];
+if(n){const state=r.nodes.get(n.id);if(state){const m=info(n.m);return[el('b',ROLES[n.role].icon+' '+n.name),el('small',(m?m.name:n.m)+' · '+STATUS[state.status]),...q,
+...(state.log.length?state.log.flatMap((x,i)=>[el('b',x.phase),text('Ha ricevuto',x.received,n.id+'i'+i),x.error?el('small',x.error,null,'del'):el('pre',x.reply||'in attesa della risposta…',null,'bd-text')]):[el('small',works(board(),n)||state.status!=='done'?'Non ha ancora ricevuto niente.':'Non è stato necessario chiamarlo.')])]}}
+const title_=!r.over?(r.question?'In attesa di te':r.paused?'In pausa (le chiamate già partite finiscono)':r.finish?'Sto concludendo…':'Le AI stanno lavorando'):r.error?'Esecuzione interrotta':'Esecuzione finita';
+return[el('b',title_),...q,...(r.error?[el('small',r.error,null,'del')]:[]),
+...(r.result?[el('b','Risposta'),el('pre',r.result.answer,null,'bd-text'),...(r.result.extra?[el('pre',r.result.extra,null,'bd-text del')]:[]),
+...(r.result.files.length?[el('small','File da approvare: '+r.result.files.join(', ')),...(pending()?.collab?[el('button','Vedi le modifiche e approva',()=>{hide();chat.show()},'p')]:[])]:[el('small','Nessuna modifica ai file.')])]:[]),
+...(r.over?[el('button','Chiudi l’esecuzione e modifica lo schema',()=>{run=null;draw()})]:[say]),
+...r.info.map(t=>el('small',t)),el('small','Clicca un blocco per leggere cosa ha ricevuto e cosa ha risposto.')]}
 // --- schemi ---
 const uniqueName=name=>{const base=scrub(name).trim().slice(0,36)||'Schema';let n=base,i=2;while(Object.hasOwn(store().all,n)||n==='__proto__')n=base+' '+i++;return n};
 function addSchema(name,value){if(Object.keys(store().all).length>=30)return emit('notice','Al massimo 30 schemi per progetto.');name=uniqueName(name);S.boards.all[name]=value;S.boards.now=name;reset();persist();draw();fit()}
@@ -159,19 +240,20 @@ addSchema(typeof d.name==='string'?d.name:'Schema importato',cleanBoard(d,scrub)
 function toolbar(){const add_=picker([['','+ Blocco…'],...Object.entries(ROLES).map(([k,v])=>[k,v.icon+' '+v.label])],'',v=>{add_.value='';if(v)add(v)},'Aggiungi blocco');
 const file=el('input','');file.type='file';file.accept='.json,application/json';file.hidden=true;file.id='bd-import';file.onchange=()=>file.files[0]&&importSchema(file.files[0]);
 const group=(...c)=>div('bd-group',...c),off=(b,v)=>{b.disabled=v;return b};
-const run=off(button('▶ Avvia',null,'L’esecuzione arriva nella fase 2','p'),true);
+const go=running()?[button(run.paused?'▶ Riprendi':'⏸ Pausa',pause,'Mette in pausa prima della prossima chiamata'),off(button('Concludi ora',finishNow,'Salta il resto e fa rispondere subito'),run.finish),button('■ Ferma',stop,'Ferma tutto','p')]:[button('▶ Avvia',start,'Fa lavorare le AI','p')];
 ui.bar.replaceChildren(el('b','Lavagna AI'),
 group(picker(Object.keys(store().all).map(n=>[n,n]),S.boards.now,v=>{S.boards.now=v;reset();persist();draw();fit()},'Schema'),button('Nuovo',newSchema),button('Rinomina',renameSchema),button('Elimina schema',deleteSchema),button('Esporta',exportSchema),button('Importa',()=>file.click()),file),
 group(add_,button('Duplica',duplicate,'Duplica il blocco (Ctrl+D)'),button('Elimina',removeSelected,'Elimina la selezione (Canc)'),off(button('↶',()=>step(undo,redo),'Annulla (Ctrl+Z)'),!undo.length),off(button('↷',()=>step(redo,undo),'Ripeti (Ctrl+Y)'),!redo.length)),
 group(button('Allinea',arrange,'Mette i blocchi in ordine'),button('−',()=>zoom(1/1.25),'Riduci (-)'),button('+',()=>zoom(1.25),'Ingrandisci (+)'),button('Adatta',fit,'Adatta alla finestra (0)')),
-group(run,button('Chiudi',hide,'Chiudi la lavagna')))}
+group(...go,button('Chiudi',hide,'Chiudi la lavagna')));
+if(running())for(const c of ui.bar.querySelectorAll('select,button'))if(!['Chiudi','Allinea','−','+','Adatta','Concludi ora','■ Ferma','⏸ Pausa','▶ Riprendi'].includes(c.textContent))c.disabled=true}
 // --- mouse e tastiera ---
 const point=e=>{const r=ui.stage.getBoundingClientRect();return{x:(e.clientX-r.left-view.x)/view.k,y:(e.clientY-r.top-view.y)/view.k}};
 function down(e){if(e.button>0||e.target.closest('.bd-minibox'))return;const port=e.target.closest('.bd-port'),box=e.target.closest('.bd-node'),edge=e.target.closest('.bd-edge');
 if(edge)return select({edge:edge.dataset.edge});
 e.preventDefault();ui.stage.setPointerCapture(e.pointerId);const start={x:e.clientX,y:e.clientY};
-if(port){drag={kind:'link',from:box.dataset.id,start};return}
-if(box){const id=box.dataset.id,at=place(id);box.focus({preventScroll:true});select({node:id});drag={kind:'node',id,start,ox:at.x,oy:at.y,moved:false};return}
+if(port){if(locked())return;drag={kind:'link',from:box.dataset.id,start};return}
+if(box){const id=box.dataset.id,at=place(id);box.focus({preventScroll:true});select({node:id});if(running())return;drag={kind:'node',id,start,ox:at.x,oy:at.y,moved:false};return}
 ui.stage.focus({preventScroll:true});drag={kind:'pan',start,ox:view.x,oy:view.y,moved:false}}
 function move(e){if(!drag)return;const dx=e.clientX-drag.start.x,dy=e.clientY-drag.start.y;if(Math.abs(dx)+Math.abs(dy)>3)drag.moved=true;
 if(drag.kind==='pan'){view.x=drag.ox+dx;view.y=drag.oy+dy;return transform()}
@@ -206,7 +288,7 @@ ui.panel=div('bd-panel');root.append(ui.bar,div('bd-body',ui.stage,ui.panel));do
 // I tasti valgono anche quando il pulsante appena premuto è stato ridisegnato e il fuoco è tornato alla pagina.
 addEventListener('keydown',e=>{if(!root.hidden&&!$('dlg').open&&(e.target===document.body||root.contains(e.target)))keys(e)});
 new ResizeObserver(()=>{if(!root.hidden)minimap()}).observe(ui.stage)}
-function openBoard(){if(!root)build();store();reset();root.hidden=false;draw();fit();ui.stage.focus({preventScroll:true})}
+function openBoard(){if(!root)build();store();if(running()&&run.project===S.project.id)S.boards.now=run.name;reset();root.hidden=false;draw();fit();ui.stage.focus({preventScroll:true})}
 function hide(){if(root)root.hidden=true}
-function startBoard(){on('project:switched',hide);on('ai:config',()=>{if(root&&!root.hidden){canvas();panel()}})}
+function startBoard(hooks){chat=hooks;on('project:switched',hide);on('ai:config',()=>{if(root&&!root.hidden){canvas();panel()}})}
 export {openBoard,startBoard};

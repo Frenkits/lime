@@ -47,7 +47,7 @@ try:
     g.keyboard.press('Control+k');g.keyboard.type('Lavagna delle AI');g.keyboard.press('Enter');g.wait_for_selector('#board .bd-node')
     ok('si apre dai comandi, con uno schema pronto',nodes().count()==5 and g.locator('.bd-edge').count()==4)
     ok('senza modelli e richiesta dice cosa manca','La Richiesta è vuota' in panel() and 'non ha un modello' in panel())
-    ok('Avvia arriva con la fase 2',g.locator('.bd-bar button:text-is("▶ Avvia")').is_disabled())
+    bar('▶ Avvia');g.wait_for_timeout(300);ok('uno schema incompleto non parte',not g.locator('#dlg[open]').count() and 'Lo schema non è pronto' in g.inner_text('#toasts'))
     g.screenshot(path='/tmp/lavagna-vuota.png')
 
     # --- richiesta, modelli, ruoli ---

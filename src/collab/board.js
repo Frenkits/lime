@@ -26,9 +26,13 @@ return''}
 // Si raggiunge "to" partendo da "from" seguendo questi collegamenti?
 function reaches(edges,from,to){const seen=new Set(),todo=[from];while(todo.length){const at=todo.pop();for(const e of edges)if(e.from===at){if(e.to===to)return true;if(!seen.has(e.to)){seen.add(e.to);todo.push(e.to)}}}return false}
 // L'ordine di lavoro: i blocchi dello stesso passo possono lavorare insieme.
-function order(board){const flow=board.edges.filter(e=>e.type==='pass');
+function flowOf(board){const flow=board.edges.filter(e=>e.type==='pass');
 // Un controllo che torna indietro (chi ragiona controlla chi programma) non cambia l'ordine.
 for(const e of board.edges)if(e.type==='check'&&!reaches(flow,e.to,e.from))flow.push(e);
+return flow}
+// Il blocco scrive un suo lavoro, oppure controlla o consiglia soltanto.
+const works=(board,n)=>n.role==='answer'||board.edges.some(e=>e.to===n.id&&e.type==='pass')||!board.edges.some(e=>e.to===n.id);
+function order(board){const flow=flowOf(board);
 const level=new Map([[START,0]]);
 for(let i=0;i<=board.nodes.length;i++)for(const e of flow)if(level.has(e.from)&&(level.get(e.to)||0)<level.get(e.from)+1)level.set(e.to,Math.min(level.get(e.from)+1,board.nodes.length));
 const steps=[];for(const n of board.nodes)if(level.has(n.id))(steps[level.get(n.id)-1]??=[]).push(n);
@@ -56,11 +60,12 @@ if(answers.length===1&&n.role!=='answer'&&!reviewsBack&&!reaches(forward,n.id,an
 if(!n.m)say(errors,'“'+n.name+'” non ha un modello.',n.id);else if(!available(n.m))say(errors,'Il modello di “'+n.name+'” non è disponibile: controlla il collegamento in “AI”.',n.id);
 if(n.role==='check'&&!edges.some(e=>e.type==='check'&&e.to===n.id))say(warnings,'“'+n.name+'” ha il ruolo Controlla ma non controlla nessuno: collega un blocco a lui con “controllato da”.',n.id);
 if(n.edit&&n.see==='none')say(warnings,'“'+n.name+'” può proporre modifiche ma non vede nessun file.',n.id)}
-for(const e of edges)if(e.type==='check'&&e.from===START)say(errors,'La Richiesta non si controlla.',name(e.to));
+for(const e of edges){if(e.type==='check'&&e.from===START)say(errors,'La Richiesta non si controlla.',name(e.to));
+const from=nodes.find(n=>n.id===e.from);if(e.type==='check'&&from&&!works(board,from))say(errors,'“'+from.name+'” non produce un lavoro suo (controlla o consiglia soltanto), quindi non può essere “controllato da” un altro.',from.id)}
 return{errors,warnings}}
 // Quante volte al massimo lavora ogni blocco.
 function calls(board){const count=new Map(board.nodes.map(n=>[n.id,0])),add=(id,n)=>count.has(id)&&count.set(id,count.get(id)+n);
-for(const n of board.nodes){const working=board.edges.some(e=>e.to===n.id&&e.type==='pass'),reviewer=board.edges.some(e=>e.to===n.id&&e.type!=='pass');if(working||!reviewer)add(n.id,1)}
+for(const n of board.nodes)if(works(board,n))add(n.id,1);
 for(const e of board.edges){if(e.type==='check'){add(e.to,e.rounds+1);add(e.from,e.rounds)}if(e.type==='consult'){add(e.to,1);add(e.from,1)}}
 return count}
 // I file che un blocco vede, tra quelli che LIME manderebbe comunque all'AI.
@@ -78,4 +83,4 @@ for(const e of Array.isArray(raw?.edges)?raw.edges:[]){const from=ids.get(e?.fro
 return board}
 function cleanBoards(raw,scrub){const all={};for(const[name,b]of Object.entries(raw?.all&&typeof raw.all==='object'?raw.all:{}).slice(0,30)){const n=(scrub?scrub(name):name).trim().slice(0,40);if(n&&n!=='__proto__')all[n]=cleanBoard(b,scrub)}
 const names=Object.keys(all);return names.length?{now:Object.hasOwn(all,raw.now)?raw.now:names[0],all}:null}
-export {ROLES,LINKS,TEMPLATES,START,MAX,NODE,empty,newNode,fromTemplate,refuse,order,inspect,calls,visible,estimate,cleanBoard,cleanBoards};
+export {ROLES,LINKS,TEMPLATES,START,MAX,NODE,empty,newNode,fromTemplate,refuse,order,flowOf,works,reaches,inspect,calls,visible,estimate,cleanBoard,cleanBoards};
