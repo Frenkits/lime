@@ -12,6 +12,7 @@ import {ai,claim,release,propose,proposalNodes,pending} from '../ai/ai-engine.js
 import {KEY} from '../storage/backup.js';
 import {isLeaving} from '../core/leaving.js';
 import {collaborate,maxCalls,estimate} from './engine.js';
+import {openBoard} from './board-view.js';
 const ROLES=[['','Libero'],['programmatore','Programmatore'],['revisore','Revisore'],['analista','Analista']];
 S.collab??={on:false,team:{members:[],coord:0,rounds:1},teams:{}};
 S.chat??=[];
@@ -108,7 +109,7 @@ if(m.kind==='info'||m.kind==='error')return el('small',m.text,null,m.kind==='err
 const b=el('div','',null,'bubble '+m.kind);b.append(el('small',m.kind==='user'?(m.phase?'Tu (intervento)':'Tu'):m.kind==='final'?'Risposta della squadra':m.who+(m.to?' → '+m.to:'')+' · '+m.phase),el('pre',m.text));return b}
 function draw(o){const focused=document.activeElement===field;
 const toggle=el('button',S.collab.on?'Collabora: acceso':'Collabora: spento',()=>{S.collab.on=!S.collab.on;save()},S.collab.on?'on':'');
-o.append(row(el('button','Squadra',teamDialog),toggle,el('button',big?'Riduci':'Ingrandisci',()=>{big=!big;bottom()}),
+o.append(row(el('button','Squadra',teamDialog),el('button','Lavagna a blocchi',openBoard),toggle,el('button',big?'Riduci':'Ingrandisci',()=>{big=!big;bottom()}),
 ...(S.chat.length&&!running?[el('button','Cancella chat',()=>confirmBox('Cancellare la chat di collaborazione di questo progetto?',()=>{S.chat=[];persist();bottom()}))]:[])),
 el('small',S.collab.team.members.length?names().join(' · ')+' · massimo '+S.collab.team.rounds+' giri':'Scegli la squadra: da 2 a 5 modelli che lavorano insieme a una sola risposta.'));
 // Ogni richiesta: la domanda, la discussione (che si può chiudere) e la risposta.

@@ -291,6 +291,18 @@ Apri un file `.py` e premi **Debug** (in alto). Il programma si ferma davvero e 
 
 Funziona su Chrome ed Edge aggiornati. Il codice resta isolato come con **Esegui**: niente internet e niente accesso ai dati di LIME. Non c'è un pulsante "Pausa": per fermare un programma che gira senza incontrare breakpoint usa **Ferma**. Il JavaScript non ha ancora un debugger in LIME: usa quello del browser (`F12`).
 
+## Lavagna delle AI (a blocchi)
+
+Un secondo modo di organizzare la collaborazione: disegni chi fa cosa. Si apre da **Collaborazione → Lavagna a blocchi** o da **Comandi (Ctrl+K) → Lavagna delle AI a blocchi**.
+
+> In questa fase la lavagna si disegna, si controlla e si salva. **▶ Avvia** arriverà con la fase 2: per ora nessun modello viene chiamato.
+
+- **Blocchi:** la Richiesta (quello che scrivi tu) e fino a 8 AI. Cliccane uno per scegliere nome, modello (LOCALE o ONLINE), ruolo, istruzioni, file che può vedere e se può proporre modifiche.
+- **Frecce:** trascina il pallino di un blocco su un altro. *Passa il lavoro*; *controllato da* (il secondo può rimandare indietro, da 1 a 3 giri); *consulta* (una domanda e una risposta).
+- **Controlli:** senza selezione, a destra vedi cosa manca, l'ordine di lavoro, quante chiamate al massimo, la stima dei token e cosa andrebbe ai servizi online.
+- **Schemi:** tre già pronti; ne salvi quanti vuoi (fino a 30) per progetto, li esporti e importi. Entrano in **Salva una copia di tutto**. Le chiavi e i token riconosciuti vengono nascosti.
+- **Tasti:** frecce per spostare (con Maiusc più veloce), Canc elimina, Ctrl+D duplica, Ctrl+Z / Ctrl+Y, + − 0 per lo zoom, rotella e trascinamento dello sfondo.
+
 ## Terminale
 
 Questo è il terminale Sandbox. I comandi veri sul computer stanno nella scheda [Locale dell'app desktop](#terminale-locale).

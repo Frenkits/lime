@@ -9,14 +9,18 @@ import {dumpRepo,restoreRepo,forget} from '../git/repo.js';
 import {clean,TRIG} from '../automation/config.js';
 import {accept} from '../automation/preview.js';
 import {parse} from '../plugins/host.js';
+import {cleanBoards} from '../collab/board.js';
+import {redact} from '../ai/security/credentials.js';
 const KEY=/\b(sk-ant-[\w-]{20,}|sk-[A-Za-z0-9_-]{32,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[\w]{40,}|AIza[\w-]{35})\b/;
+// Negli schemi delle AI chiavi e token non si copiano mai.
+const scrub=t=>redact(t).replace(new RegExp(KEY.source,'g'),'***');
 const download=(name,text)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 async function collect(quiet){const projects=[],missing=[],secrets=new Set();
 for(const{id,name}of list()){const d=dataOf(id),snaps=[];
 for(const s of d.snaps||[]){const files=await filesOf(s);if(files)snaps.push({label:s.label,time:s.time,files});else missing.push(name+': snapshot “'+s.label+'”')}
 let git=null;if(d.git){try{git={...d.git,repo:await dumpRepo(id,quiet)}}catch{missing.push(name+': cronologia Git')}}
 for(const files of[d.files,...snaps.map(s=>s.files)])for(const[n,t]of Object.entries(files))if(KEY.test(t))secrets.add(name+' / '+n);
-projects.push({name,files:d.files,open:d.open,active:d.active,autos:d.autos,set:d.set,activity:d.activity,log:d.log,runs:d.runs,chat:d.chat,snaps,git})}
+projects.push({name,files:d.files,open:d.open,active:d.active,autos:d.autos,set:d.set,activity:d.activity,log:d.log,runs:d.runs,chat:d.chat,boards:d.boards&&cleanBoards(d.boards,scrub),snaps,git})}
 const plugins=Object.values(S.plugins||{}).map(p=>({code:p.code,data:p.data}));
 return{backup:{limeBackup:1,date:new Date().toISOString(),projects,plugins},missing,secrets:[...secrets]}}
 async function saveAll(){emit('notice','Preparo la copia di tutto…');
@@ -38,7 +42,7 @@ async function restoreProject(p,failed){const files=textFiles(p.files),name=str(
 const autos=items(p.autos,a=>Array.isArray(a.steps),50).map(a=>({name:String(a.name||'Automazione').slice(0,60),trigger:Object.hasOwn(TRIG,a.trigger)?a.trigger:'manual',ext:str(a.ext)?a.ext.slice(0,20):'',on:false,steps:clean(a.steps)}));
 const set={...S.set};if(/^#[0-9a-f]{6}$/i.test(p.set?.accent))set.accent=p.set.accent;if(p.set?.size>=11&&p.set?.size<=24)set.size=+p.set.size;if(['s','m','l'].includes(p.set?.miniSize))set.miniSize=p.set.miniSize;for(const k of['minimap','miniBlocks','wrap'])if(typeof p.set?.[k]==='boolean')set[k]=p.set[k];
 const chat=items(p.chat,m=>str(m.text)&&str(m.kind)&&typeof m.t==='number',200).map(m=>({t:m.t,kind:m.kind,text:m.text.slice(0,8000),who:str(m.who)?m.who:'',to:str(m.to)?m.to:'',phase:str(m.phase)?m.phase:''}));
-const data=newData(files,{chat,autos,set,activity:items(p.activity,a=>str(a.text)&&str(a.e)&&typeof a.t==='number',200),log:[],
+const data=newData(files,{boards:cleanBoards(p.boards,scrub),chat,autos,set,activity:items(p.activity,a=>str(a.text)&&str(a.e)&&typeof a.t==='number',200),log:[],
 runs:items(p.runs,r=>str(r.name)&&Array.isArray(r.lines),20).map(r=>({name:r.name,t:+r.t||0,status:String(r.status),lines:r.lines.map(String).slice(0,100)}))});
 const open=(Array.isArray(p.open)?p.open:[]).filter(n=>Object.hasOwn(files,n));if(open.length)data.open=open;if(Object.hasOwn(files,p.active))data.active=p.active;
 const id='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);

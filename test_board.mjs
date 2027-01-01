@@ -1,0 +1,26 @@
+// La logica della lavagna delle AI: collegamenti, controlli, ordine, conti e pulizia.
+import assert from 'node:assert/strict';
+import * as B from './src/collab/board.js';
+const ok=(n,v)=>{console.log(n,!!v);assert.ok(v,n)};
+const fine=()=>true,text=b=>B.inspect(b,fine).errors.map(e=>e.text).join(' | ');
+const ready=name=>{const b=B.fromTemplate(name,['a|uno','b|due']);b.request='fai';return b};
+for(const name of Object.keys(B.TEMPLATES))ok('schema pronto senza errori: '+name,!text(ready(name)));
+const b=ready('Ragiona → Programma → Controlla → Risponde'),[r,c,k,a]=b.nodes;
+ok('ordine di lavoro',B.order(b).map(s=>s.map(n=>n.role).join('+')).join('>')==='reason>code>check>answer');
+const n=B.calls(b);ok('chiamate con 2 giri di controllo',n.get(r.id)===1&&n.get(c.id)===3&&n.get(k.id)===3&&n.get(a.id)===1);
+ok('due proposte lavorano insieme',B.order(ready('Due proposte e un giudice'))[0].length===2);
+ok('senza richiesta non parte',/Richiesta è vuota/.test(text({...b,request:' '})));
+ok('manca chi inizia',/Manca chi inizia/.test(text({...b,edges:b.edges.filter(e=>e.from!=='start')})));
+ok('manca chi risponde',/Manca chi risponde/.test(text({...b,nodes:b.nodes.filter(x=>x!==a),edges:b.edges.filter(e=>e.to!==a.id)})));
+ok('blocco scollegato',/“Ragiona” è scollegato/.test(text({...b,edges:b.edges.filter(e=>e.from!==r.id&&e.to!==r.id)})));
+ok('cerchio senza limite',/cerchio/.test(text({...b,edges:[...b.edges,{from:c.id,to:r.id,type:'pass',rounds:2}]})));
+const back={...b,edges:[{from:'start',to:r.id,type:'pass',rounds:2},{from:r.id,to:c.id,type:'pass',rounds:2},{from:c.id,to:r.id,type:'check',rounds:1},{from:c.id,to:a.id,type:'pass',rounds:2}],nodes:[r,c,a]};
+ok('chi ragiona può controllare chi programma (cerchio con limite)',!text(back)&&B.order(back).length===3);
+const help={...b,nodes:[...b.nodes,{...B.newNode(b,'custom',0,0,'a|uno'),name:'Esperto'}]};help.edges=[...b.edges,{from:c.id,to:help.nodes.at(-1).id,type:'consult',rounds:2}];
+ok('un consulente non deve stare nella catena',!text(help)&&B.calls(help).get(help.nodes.at(-1).id)===1);
+ok('modello non disponibile',/non è disponibile/.test(B.inspect(b,m=>m!=='b|due').errors[0].text));
+ok('collegamenti rifiutati',[[c.id,c.id,'pass'],[r.id,'start','pass'],['start',c.id,'check'],[r.id,c.id,'check'],[a.id,r.id,'pass'],[r.id,'n99','pass'],[r.id,a.id,'boh']].every(x=>B.refuse(b,...x)));
+ok('file visibili per blocco',B.visible({see:'some',files:['x','z']},{x:'1',y:'2'},'y').join()==='x'&&B.visible({see:'active'},{x:'1',y:'2'},'y').join()==='y'&&B.visible({see:'none'},{x:'1'},'x').length===0);
+const dirty=B.cleanBoard({request:'SEGRETO',nodes:[{id:'n1',role:'code',name:'SEGRETO',key:'sk-x',x:1e9,y:'a',edit:'si'},{id:'z',role:'admin'},...Array(20).fill({role:'reason'})],edges:[{from:'start',to:'n1',type:'pass',rounds:99},{from:'n1',to:'n1',type:'pass'},{from:'x',to:'n1',type:'pass'}]},t=>t.replace('SEGRETO','***'));
+ok('uno schema da fuori viene ripulito',dirty.request==='***'&&dirty.nodes[0].name==='***'&&!('key' in dirty.nodes[0])&&dirty.nodes[0].x===20000&&dirty.nodes[0].y===0&&dirty.nodes[0].edit===false&&dirty.nodes.length===B.MAX&&dirty.edges.length===1&&dirty.edges[0].rounds===2);
+ok('raccolta di schemi non valida',B.cleanBoards({all:{}})===null&&B.cleanBoards(JSON.parse('{"now":"x","all":{"__proto__":{},"Uno":{}}}')).now==='Uno');

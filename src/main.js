@@ -25,6 +25,7 @@ import {startPython} from './python/live.js';
 import {startDebug} from './python/debug.js';
 import {startLocal} from './terminal/local.js';
 import {startCollab,ask} from './collab/room.js';
+import {openBoard,startBoard} from './collab/board-view.js';
 import {toggleSide,startShell} from './ui/shell.js';
 import {startPwa} from './core/pwa.js';
 import {startMonaco,action} from './editor/monaco.js';
@@ -57,7 +58,7 @@ register('Vista','Apri Automation Studio',go(()=>{ui.view='Automazioni';side()})
 register('Vista','Mostra o nascondi sidebar',()=>toggleSide());
 register('Tema','Lime',theme('#B7FF35'));register('Tema','Verde secondario',theme('#80D923'));
 for(const g of ['Trova e correggi tutti i bug','Spiega il file attivo','Genera i test','Crea README.md'])register('LIME AI',g,go(()=>ask(g)));
-register('LIME AI','Collaborazione tra più AI',go(()=>{ui.tab='Collaborazione';bottom()}));
+register('LIME AI','Lavagna delle AI a blocchi',openBoard);register('LIME AI','Collaborazione tra più AI',go(()=>{ui.tab='Collaborazione';bottom()}));
 $('bcc').onclick=()=>show($('center').hidden);
 register('Progetto','Nuovo progetto',newProject);register('Progetto','Apri dal PC',openFromPc);register('Progetto','Gestisci progetti',manage);register('Git','Apri pannello Git',go(openGit));register('Git','Push su GitHub',go(gitQuick('push')));register('Git','Pull da GitHub',go(gitQuick('pull')));register('Vista','Apri Architecture Map',go(()=>{ui.view='Architecture Map';toggleSide(true);side()}));register('Plugin','Gestisci plugin',go(()=>{ui.view='Plugin';toggleSide(true);side()}));
 // Solo per i test: tempo massimo ridotto.
@@ -69,7 +70,7 @@ for(const[n,id,k]of[['Trova','actions.find','Ctrl+F'],['Sostituisci','editor.act
 startMonaco({save,palette});
 window.claude?.use('sample').then(async s=>{if(!s)return;setSample(s);await testProvider((find('page')||addProvider('page')).id)});
 register('AI','AI Providers',()=>showAi(true,'Provider'));register('AI','Modelli locali',()=>showAi(true,'Modelli locali'));register('AI','Agenti e routing',()=>showAi(true,'Agenti e routing'));register('AI','Consumi',()=>showAi(true,'Consumi'));
-startPwa();startKeep();startFolder();startPython();startDebug();startLocal();startCollab(cancel);}
+startPwa();startKeep();startFolder();startPython();startDebug();startLocal();startCollab(cancel);startBoard();}
 if(!loading)start();else{modal(el('p','Carico i tuoi file…'));$('dlg').oncancel=e=>e.preventDefault();
 loading.then(()=>{$('dlg').oncancel=null;$('dlg').close();start()},()=>modal(el('p','Non riesco a leggere i tuoi file. Non ho modificato niente: chiudi le altre schede di LIME e ricarica.'),el('button','Ricarica',()=>location.reload(),'p')))}
 
