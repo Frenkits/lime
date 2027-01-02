@@ -8,7 +8,7 @@ import {filesOf,hold,keepSnapshot} from './snapshot-manager.js';
 import {dumpRepo,restoreRepo,forget} from '../git/repo.js';
 import {clean,TRIG} from '../automation/config.js';
 import {accept} from '../automation/preview.js';
-import {parse} from '../plugins/host.js';
+import {restored} from '../plugins/registry.js';
 import {cleanBoards} from '../collab/board.js';
 import {redact} from '../ai/security/credentials.js';
 const KEY=/\b(sk-ant-[\w-]{20,}|sk-[A-Za-z0-9_-]{32,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[\w]{40,}|AIza[\w-]{35})\b/;
@@ -21,7 +21,7 @@ for(const s of d.snaps||[]){const files=await filesOf(s);if(files)snaps.push({la
 let git=null;if(d.git){try{git={...d.git,repo:await dumpRepo(id,quiet)}}catch{missing.push(name+': cronologia Git')}}
 for(const files of[d.files,...snaps.map(s=>s.files)])for(const[n,t]of Object.entries(files))if(KEY.test(t))secrets.add(name+' / '+n);
 projects.push({name,files:d.files,open:d.open,active:d.active,autos:d.autos,set:d.set,activity:d.activity,log:d.log,runs:d.runs,chat:d.chat,boards:d.boards&&cleanBoards(d.boards,scrub),snaps,git})}
-const plugins=Object.values(S.plugins||{}).map(p=>({code:p.code,data:p.data}));
+const plugins=Object.values(S.plugins||{}).map(p=>({code:p.code,data:p.data,rules:p.rules,history:p.history}));
 return{backup:{limeBackup:1,date:new Date().toISOString(),projects,plugins},missing,secrets:[...secrets]}}
 async function saveAll(){emit('notice','Preparo la copia di tutto…');
 try{const{backup,missing,secrets}=await collect();
@@ -55,7 +55,7 @@ if(addCopy(id,name,data))return true;forget(id);failed.push(name+': spazio del b
 async function restoreAll(backup){const failed=[];let done=0;emit('notice','Ripristino in corso…');
 try{if(backup?.limeBackup!==1||!Array.isArray(backup.projects))throw new Error('non è una copia di LIME.');
 for(const p of backup.projects)if(p&&typeof p==='object'&&await restoreProject(p,failed))done++;
-S.plugins??={};for(const x of items(backup.plugins,x=>str(x.code),50)){try{const m=parse(x.code);if(!S.plugins[m.id])S.plugins[m.id]={...m,code:x.code,enabled:false,data:accept(Object.fromEntries(Object.entries(obj(x.data)).map(([k,v])=>[k,JSON.stringify(v)])))?obj(x.data):{}}}catch{}}
+for(const x of items(backup.plugins,x=>str(x.code),50)){try{restored(x,accept(Object.fromEntries(Object.entries(obj(x.data)).map(([k,v])=>[k,JSON.stringify(v)])))?obj(x.data):{})}catch{}}
 persist();emit('plugins:changed');render();
 emit('notice','Ripristinati '+done+' progetti, aggiunti a quelli che avevi. Automazioni e plugin ripristinati sono in pausa.'+(failed.length?' NON ripristinati: '+failed.join('; '):''))}
 catch(e){emit('notice','Ripristino non riuscito: '+e.message)}}

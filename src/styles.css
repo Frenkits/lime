@@ -99,3 +99,5 @@ button.bd-choice{display:flex;flex-direction:column;text-align:left;border-left-
 .bd-node.st-working,.bd-node.st-review{animation:bd-pulse 1.2s ease-in-out infinite}.bd-node.st-waiting{opacity:.6}.bd-node.st-done .bd-state{color:var(--l);border-color:var(--l2)}.bd-node.st-failed{border-color:#ff7b72!important}.bd-node.st-failed .bd-state{color:#ff7b72}
 @keyframes bd-pulse{50%{box-shadow:0 0 0 6px #b7ff3555}}@media(prefers-reduced-motion:reduce){.bd-node.st-working,.bd-node.st-review{animation:none;box-shadow:0 0 0 4px #b7ff3555}}
 .bd-text{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;border:1px solid var(--line);border-radius:4px;padding:6px;max-height:260px;overflow:auto;font-size:12px}.bd-question{display:flex;flex-direction:column;gap:6px;border:2px solid #ffb454;border-radius:6px;padding:8px}.bd-panel .row{flex-wrap:wrap}
+#side .card .row{flex-wrap:wrap}
+dialog .pl,dialog .card>small{display:block;margin:6px 0}#side .card .row>*{flex:1 0 auto}

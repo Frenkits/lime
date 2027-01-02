@@ -244,12 +244,17 @@ I plugin aggiungono comandi a LIME. Si gestiscono dalla scheda **Plugin**; i com
 
 - **Esempi**: Conta righe, Ordina righe, Spiega con AI.
 - **Nuovo plugin**: crea un file di partenza nel progetto. Modificalo e premi **Installa il file attivo**.
-- **Importa un file .js**: prima di installare vedi i permessi richiesti e il codice.
+- **Importa un file .js**: prima di installare vedi versione, permessi richiesti e codice.
+- **Permessi**: per ognuno scegli **Consenti**, **Chiedi ogni volta** o **Nega**, quando installi e poi da **Dettagli**.
+- **Modifiche ai file**: un plugin le propone soltanto. Le vedi a confronto in **Attività AI** e scegli **Applica modifiche** o **Scarta**. Se il comando fallisce a metà, non viene proposto niente.
+- **Aggiornare**: vedi le versioni, le novità, i permessi nuovi e cosa cambia nel codice. Dati e scelte restano, e un plugin disattivato resta disattivato. Un plugin con lo stesso nome ma di un altro autore viene installato a parte (l'autore è quello dichiarato nel file, non è verificato).
+- **Dettagli**: permessi, ultime 3 versioni precedenti (con **Torna alla…**), attività recenti, salvataggio e ripristino della configurazione (dati e permessi).
+- **Rimuovere**: i dati restano da parte, e reinstallando puoi recuperarli; per cancellarli spunta la casella.
 
 ### Scrivere un plugin
 
 ```js
-/* lime-plugin {"name":"Saluto","permissions":["files:read"],"commands":["Saluta"]} */
+/* lime-plugin {"name":"Saluto","version":"1.0.0","author":"Il tuo nome","permissions":["files:read"],"commands":["Saluta"],"reasons":{"files:read":"per contare i file"}} */
 lime.command('Saluta', async () => {
   const file = await lime.files.list();
   await lime.ui.log('Ciao! Ci sono ' + file.length + ' file.');
@@ -259,12 +264,12 @@ lime.command('Saluta', async () => {
 | Funzione | Permesso |
 |---|---|
 | `lime.files.list()`, `read(nome)`, `lime.editor.active()` | `files:read` |
-| `lime.files.write(nome, testo)` | `files:write` |
+| `lime.files.write(nome, testo)` (propone la modifica: la approvi tu) | `files:write` |
 | `lime.ai.ask(testo)` (massimo 5 per comando) | `ai` |
 | `lime.ui.log`, `notify`, `ask` | nessuno |
 | `lime.storage.get(chiave)`, `set(chiave, valore)` (50 KB) | nessuno |
 
-**Sicurezza:** il plugin gira in un ambiente separato, senza accesso alla pagina, ai dati salvati, alle chiavi API o a internet. I permessi vengono controllati da LIME. Se scrive dei file, prima viene creato uno snapshot. Se si blocca, viene fermato dopo 20 secondi. Installa comunque solo codice di cui ti fidi: con i permessi concessi può leggere o cambiare i tuoi file.
+**Sicurezza:** il plugin gira in un ambiente separato, senza accesso alla pagina, ai dati salvati, alle chiavi API o a internet. I permessi vengono controllati da LIME. Applicando le modifiche proposte viene prima creato uno snapshot. Se si blocca, viene fermato dopo 20 secondi. Installa comunque solo codice di cui ti fidi: con i permessi concessi può leggere o cambiare i tuoi file.
 
 ## Eseguire il codice
 

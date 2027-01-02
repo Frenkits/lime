@@ -33,7 +33,7 @@ function claim(label){if(busy)return null;busy=shared=true;current=label;started
 function release(){busy=shared=false;abort=null}
 const propose=p=>keep(p);
 function proposalNodes(){if(!proposal)return[];const out=[el('pre',proposal.note)];for(const f of proposal.files)out.push(el('b',f.name),...diffNodes(S.files[f.name]||'',f.content));
-out.push(row(el('button','Applica modifiche',()=>{const go=()=>{snapshot('Prima delle modifiche AI');proposal.files.forEach(f=>S.files[f.name]=f.content);const n=proposal.files[0]?.name;keep(null);say('Applicate. Per annullare, apri Snapshot.');n?openFile(n):render()};proposal.files.some(f=>S.files[f.name]!==proposal.base[f.name])?confirmBox('I file sono cambiati dopo la richiesta. Sovrascrivere?',go):go()},'p'),el('button','Scarta',discard)));return out}
+out.push(row(el('button','Applica modifiche',()=>{const go=()=>{snapshot(proposal.label||'Prima delle modifiche AI');proposal.files.forEach(f=>S.files[f.name]=f.content);const n=proposal.files[0]?.name;keep(null);say('Applicate. Per annullare, apri Snapshot.');n?openFile(n):render()};proposal.files.some(f=>S.files[f.name]!==proposal.base[f.name])?confirmBox('I file sono cambiati dopo la richiesta. Sovrascrivere?',go):go()},'p'),el('button','Scarta',discard)));return out}
 // Un passaggio di un agente. "files" è la copia di lavoro condivisa tra agenti.
 async function step(goal,agent,task,files,notes,data){
 let to=route(task,agent);

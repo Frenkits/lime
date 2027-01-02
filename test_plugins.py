@@ -27,7 +27,8 @@ try:
     g.locator('#side button',has_text='▶ Conta righe').click();g.wait_for_selector('#out >> text=parole');ok('esempio eseguito',1)
     before=S()['files']['main.js']
     view();g.click('#side button:has-text("Esempi")');g.click('dialog button:has-text("Ordina righe")');g.click('dialog button:has-text("Installa plugin")')
-    g.locator('#side button',has_text='▶ Ordina righe').click();g.wait_for_selector('#out >> text=ha modificato')
+    g.locator('#side button',has_text='▶ Ordina righe').click();g.wait_for_selector('#out >> text=Modifiche proposte dal plugin')
+    ok('niente cambia senza il sì',S()['files']['main.js']==before and 'main.js' in g.inner_text('#out'));g.click('#out button:has-text("Applica modifiche")')
     g.wait_for_function("JSON.parse(localStorage.lime).snaps.every(s=>!s.files)")
     snap_files=lambda x:x.get('files') or g.evaluate("""id=>new Promise(ok=>{const r=indexedDB.open('lime-snapshots');r.onsuccess=()=>{const q=r.result.transaction('files').objectStore('files').get(id);q.onsuccess=()=>ok(q.result)}})""",x['snap'])
     s=S();ok('scrittura con snapshot',s['files']['main.js']!=before and s['snaps'][0]['label']=='Prima del plugin Ordina righe' and snap_files(s['snaps'][0])['main.js']==before)
@@ -67,7 +68,7 @@ await lime.ui.log(JSON.stringify(r))"""
     ok('pannello non tagliato',g.evaluate("(()=>{const a=document.querySelector('aside');return a.scrollWidth<=a.clientWidth})()"))
     g.screenshot(path='/tmp/plugins.png')
     g.locator('#side .card',has_text='Conta righe').locator('text=Attivo').click();ok('disattivato',g.locator('#side button',has_text='▶ Conta righe').count()==0)
-    g.locator('#side .card',has_text='Spia').locator('text=×').click();g.click('text=Conferma');g.reload();g.wait_for_selector('#ed.mon .monaco-editor')
+    g.locator('#side .card',has_text='Spia').locator('text=×').click();g.click('dialog button:has-text("Conferma")');g.reload();g.wait_for_selector('#ed.mon .monaco-editor')
     s=S();ok('salvati dopo ricarica','p-spia' not in s['plugins'] and not s['plugins']['p-conta-righe']['enabled'])
     E=[x for x in E if x!='Canceled' and 'questo' not in x and 'SyntaxError' not in x and 'Unexpected' not in x and 'Illegal return' not in x];ok('nessun errore',not E or print(E))
     b.close()
