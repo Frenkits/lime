@@ -17,6 +17,9 @@ try:
     view=lambda:g.click('#views >> text=Plugin')
     def add(code):
         view();g.set_input_files('#side input[type=file]',files=[{'name':'x.js','mimeType':'text/javascript','buffer':code.encode()}])
+        g.wait_for_selector('dialog[open] >> text=Analisi di sicurezza')
+        sure=g.locator('dialog label:has-text("voglio installarlo") input')
+        if sure.count(): sure.check()
         g.locator('dialog button',has_text='plugin').click()
     def run(name):
         g.evaluate("document.querySelector('#out').replaceChildren()")

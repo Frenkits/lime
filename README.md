@@ -256,7 +256,9 @@ Nell'intestazione un plugin può indicare anche `category`, `icon` e `requires` 
 
 - **Esempi**: Conta righe, Ordina righe, Spiega con AI.
 - **Nuovo plugin**: crea un file di partenza nel progetto. Modificalo e premi **Installa il file attivo**.
-- **Importa un file .js**: prima di installare vedi versione, permessi richiesti e codice.
+- **Importa un file .js o .limeplugin**: prima di installare vedi versione, analisi di sicurezza, permessi richiesti e codice.
+- **Analisi di sicurezza**: cerca tentativi di usare internet, di eseguire codice creato al momento o di uscire dal recinto, chiavi scritte nel codice e parti rese illeggibili, e segnala i permessi delicati. Se trova un problema serve una conferma in più. Legge il testo senza eseguirlo: può sbagliare, e superarla **non** vuol dire che il plugin è sicuro.
+- **Pacchetto `.limeplugin`**: dalla pagina del plugin, **Esporta pacchetto**. Contiene l'impronta SHA-256 del codice; se vuoi, la firma con la tua chiave. Un pacchetto alterato o con firma sbagliata non si installa. Un plugin firmato si aggiorna solo con la stessa firma. La firma dice quale chiave ha firmato, non chi è la persona; la chiave privata resta su questo computer (se cancelli i dati di LIME la perdi).
 - **Permessi**: per ognuno scegli **Consenti**, **Chiedi ogni volta** o **Nega**, quando installi e poi da **Dettagli**.
 - **Modifiche ai file**: un plugin le propone soltanto. Le vedi a confronto in **Attività AI** e scegli **Applica modifiche** o **Scarta**. Se il comando fallisce a metà, non viene proposto niente.
 - **Aggiornare**: vedi le versioni, le novità, i permessi nuovi e cosa cambia nel codice. Dati e scelte restano, e un plugin disattivato resta disattivato. Un plugin con lo stesso nome ma di un altro autore viene installato a parte (l'autore è quello dichiarato nel file, non è verificato).

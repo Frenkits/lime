@@ -22,25 +22,30 @@ function clearLogs(){for(const x of Object.values(S.plugins)){x.log=[];delete x.
 function clearTrash(){S.pluginTrash={};persist();emit('plugins:changed')}
 function log(plugin,text){(plugin.log??=[]).unshift({t:Date.now(),text:String(text).slice(0,300)});plugin.log.length=Math.min(plugin.log.length,LOG);persist()}
 // Lo stesso plugin = stesso nome e stesso autore. Un omonimo di un altro autore non eredita niente.
-function find(m){const same=Object.entries(S.plugins).filter(([id,x])=>(x.base||id)===m.id);
-return{mine:same.find(([,x])=>(x.author||'')===m.author)?.[0]??null,others:same.map(([id])=>id)}}
+// Tra gli omonimi dello stesso autore vale quello con la stessa firma, poi quello non firmato.
+function find(m,signer=''){const same=Object.entries(S.plugins).filter(([id,x])=>(x.base||id)===m.id),by=same.filter(([,x])=>(x.author||'')===m.author);
+return{mine:(by.find(([,x])=>(x.signer||'')===signer)||by.find(([,x])=>!x.signer)||by[0])?.[0]??null,others:same.map(([id])=>id)}}
 function freeSlot(m){let id=m.id,name=m.name,i=2;while(Object.hasOwn(S.plugins,id)){id=m.id+'~'+i;name=m.name+' ('+i+')';i++}return{id,name}}
 // I dati lasciati da parte tornano solo allo stesso autore.
 function recoverable(m){const{id}=freeSlot(m),x=S.pluginTrash[id];return x&&(x.author||'')===m.author?x:null}
 const record=(m,code,extra)=>({...m,code,...extra});
 function save(id,next){const before=S.plugins[id];S.plugins[id]=next;if(persist())return true;before?S.plugins[id]=before:delete S.plugins[id];return false}
-function add(code,{rules,separate,recover}={}){const m=parse(code),{mine}=find(m);
+// Un plugin firmato si aggiorna solo con la stessa chiave.
+const sameSigner=(old,signer)=>!old.signer||old.signer===signer;
+const validSigner=s=>/^[0-9a-f]{64}$/.test(s)?s:'';
+function add(code,{rules,separate,recover,signer=''}={}){const m=parse(code),{mine}=find(m,signer);
+if(mine&&!separate&&!sameSigner(S.plugins[mine],signer))return null;
 if(mine&&!separate){const old=S.plugins[mine],changed=old.code!==code;
-const next=record({...m,id:mine,name:old.name,base:old.base||m.id},code,{enabled:old.enabled,data:old.data||{},rules:rulesFor(m.permissions,rules??old.rules,p=>old.permissions.includes(p)?ruleOf(old,p):defaultRule(p)),
+const next=record({...m,id:mine,name:old.name,base:old.base||m.id},code,{enabled:old.enabled,signer:old.signer||signer,data:old.data||{},rules:rulesFor(m.permissions,rules??old.rules,p=>old.permissions.includes(p)?ruleOf(old,p):defaultRule(p)),
 date:changed?Date.now():old.date,history:changed?[{version:old.version||'1.0.0',code:old.code,date:Date.now()},...old.history||[]].slice(0,KEEP):old.history||[],log:old.log||[]});
 if(!save(mine,next))return null;log(next,'aggiornato dalla versione '+(old.version||'1.0.0')+' alla '+m.version);return mine}
 const{id,name}=freeSlot(m),kept=recover?recoverable(m):null;
-const next=record({...m,id,name,base:m.id},code,{enabled:true,data:kept?.data||{},rules:rulesFor(m.permissions,rules??kept?.rules,defaultRule),date:Date.now(),history:[],log:[]});
+const next=record({...m,id,name,base:m.id},code,{enabled:true,signer,data:kept?.data||{},rules:rulesFor(m.permissions,rules??kept?.rules,defaultRule),date:Date.now(),history:[],log:[]});
 if(!save(id,next))return null;if(kept)delete S.pluginTrash[id];log(next,'installata la versione '+m.version+(kept?', con i dati di prima':''));return id}
 // Torna a una versione precedente: dati e scelte sui permessi restano; quella di adesso si può riprendere.
 function rollback(id,index){const old=S.plugins[id],h=old?.history?.[index];if(!h)return false;const m=parse(h.code);
 const history=[{version:old.version||'1.0.0',code:old.code,date:Date.now()},...old.history.filter((_,i)=>i!==index)].slice(0,KEEP);
-const next=record({...m,id,name:old.name,base:old.base||m.id},h.code,{enabled:old.enabled,data:old.data||{},rules:rulesFor(m.permissions,old.rules,'ask'),date:Date.now(),history,log:old.log||[]});
+const next=record({...m,id,name:old.name,base:old.base||m.id},h.code,{enabled:old.enabled,data:old.data||{},rules:rulesFor(m.permissions,old.rules,'ask'),signer:old.signer||'',date:Date.now(),history,log:old.log||[]});
 if(!save(id,next))return false;log(next,'tornato alla versione '+m.version);emit('plugins:changed');return true}
 // Rimuovendo, i dati restano da parte finché non chiedi di eliminarli.
 function remove(id,{erase=false}={}){const x=S.plugins[id];if(!x)return;delete S.plugins[id];
@@ -55,5 +60,5 @@ x.data=data;x.rules=rulesFor(x.permissions,c.rules,p=>ruleOf(x,p));log(x,'config
 // Dalla copia di sicurezza: tornano disattivati, e solo ciò che ha la forma giusta.
 function restored(saved,data){const m=parse(saved.code);if(Object.hasOwn(S.plugins,m.id))return;
 const history=(Array.isArray(saved.history)?saved.history:[]).filter(h=>{try{parse(h.code);return true}catch{return false}}).slice(0,KEEP).map(h=>({version:parse(h.code).version,code:h.code,date:+h.date||0}));
-S.plugins[m.id]={...m,base:m.id,code:saved.code,enabled:false,data,rules:rulesFor(m.permissions,saved.rules,defaultRule),history,log:[]}}
-export {settings,seconds,missing,measured,clearLogs,clearTrash,newer,add,find,recoverable,rollback,remove,setRule,config,restoreConfig,restored,log,ruleOf,rulesFor,defaultRule};
+S.plugins[m.id]={...m,base:m.id,code:saved.code,enabled:false,data,signer:validSigner(saved.signer),rules:rulesFor(m.permissions,saved.rules,defaultRule),history,log:[]}}
+export {sameSigner,settings,seconds,missing,measured,clearLogs,clearTrash,newer,add,find,recoverable,rollback,remove,setRule,config,restoreConfig,restored,log,ruleOf,rulesFor,defaultRule};

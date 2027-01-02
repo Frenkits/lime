@@ -10,6 +10,8 @@ import {diffNodes} from '../ai/diff-manager.js';
 import {PAGE,SDK} from './sandbox.js';
 import {PERMISSIONS,RULES,parse} from './manifest.js';
 import * as registry from './registry.js';
+import {scan,SECTIONS} from './scanner.js';
+import * as pack from './package.js';
 const NEEDS={'files.list':'files:read','files.read':'files:read','editor.active':'files:read','files.write':'files:write','ai.ask':'ai'};
 // Il tempo massimo si sceglie nelle impostazioni dei plugin; le prove possono accorciarlo.
 let limit=0;
@@ -21,24 +23,37 @@ let queue=Promise.resolve();
 const turn=job=>open=>{const r=queue.then(()=>job.over?null:new Promise(ok=>{const d=$('dlg');let value=null;job.dialog=true;
 open(v=>{value=v;close()});d.addEventListener('close',()=>{job.dialog=false;ok(value)},{once:true})}));queue=r.catch(()=>{});return r};
 const line=(tag,text)=>el(tag,text,null,'pl');
-// Installare o aggiornare: prima vedi versione, permessi, cosa cambia nel codice.
-function install(code){let m;try{m=parse(code)}catch(e){return emit('notice','Plugin non installato: '+e.message)}
-const{mine,others}=registry.find(m),old=mine&&S.plugins[mine],kept=!old&&registry.recoverable(m);
+// Il rapporto di analisi, uguale quando installi e nella pagina del plugin.
+function reportNodes(r){const out=[line('small','L’analisi legge il codice senza eseguirlo: può sbagliare. Superarla non vuol dire che il plugin è sicuro.')];
+for(const[k,title]of SECTIONS){if(!r[k].length)continue;const d=el('details','',null,'pl-scan '+k),s=el('summary',title+' ('+r[k].length+')');d.append(s,...r[k].map(t=>line('span','• '+t)));d.open=k!=='passed';out.push(d)}
+return out}
+const refuse=e=>emit('notice','Plugin non installato: '+e.message);
+// Accetta il codice .js o un pacchetto .limeplugin: quello alterato si ferma qui.
+async function install(input,{origin='file'}={}){if(!pack.isPackage(input))return review(input,{origin});
+let p;try{p=await pack.open(input)}catch(e){return refuse(e)}review(p.code,{origin,check:p.check})}
+// Installare o aggiornare: prima vedi versione, analisi, permessi, cosa cambia nel codice.
+function review(code,{origin,check}){let m;try{m=parse(code)}catch(e){return refuse(e)}
+const signer=check?.signer||'',{mine,others}=registry.find(m,signer),old=mine&&S.plugins[mine],kept=!old&&registry.recoverable(m),replaces=old&&registry.sameSigner(old,signer);
+const report=scan(code,{origin,check,before:old||null,missing:registry.missing({requires:m.requires})});
 const view=el('pre',code);view.style.cssText='max-height:30vh;overflow:auto';
 const diff=old&&old.code!==code?el('div','',null,'bd-text'):null;if(diff){diff.style.cssText='max-height:30vh;overflow:auto';diff.append(...diffNodes(old.code,code))}
 const selects={};const rules=m.permissions.map(p=>{const s=el('select','');s.ariaLabel='Permesso: '+short(p);
-for(const[v,l]of Object.entries(RULES))s.append(new Option(l,v));s.value=old?.permissions.includes(p)?registry.ruleOf(old,p):registry.defaultRule(p);selects[p]=s;
+for(const[v,l]of Object.entries(RULES))s.append(new Option(l,v));s.value=replaces&&old.permissions.includes(p)?registry.ruleOf(old,p):registry.defaultRule(p);selects[p]=s;
 const box=el('div','',null,'card');box.append(el('span',(old&&!old.permissions.includes(p)?'NUOVO · ':'')+'• '+PERMISSIONS[p]),...(m.reasons[p]?[line('small','Motivo dichiarato: '+m.reasons[p])]:[]),s);return box});
 const back=el('input','');back.type='checkbox';const recover=el('label','');recover.append(back,' Recupera i dati e i permessi di quando l’avevi rimosso (controlla che sia lo stesso plugin)');
-const go=separate=>()=>{close();const chosen=Object.fromEntries(Object.entries(selects).map(([p,s])=>[p,s.value]));if(mine&&!separate)stop(mine);
-const id=registry.add(code,{separate,rules:kept&&back.checked?undefined:chosen,recover:kept&&back.checked});if(id){emit('plugins:changed');emit('notice','Plugin installato: '+S.plugins[id].name)}};
-modal(el('p',(old?'Aggiornare':'Installare')+' il plugin “'+m.name+'”?'),line('small',m.description),
-line('small','Versione '+(old?(old.version||'1.0.0')+' → ':'')+m.version+' · Autore: '+(m.author||'non dichiarato')+' (dichiarato dal plugin, non verificato)'),
+const sure=el('input','');sure.type='checkbox';const warn=el('label','');warn.append(sure,' Ho letto i problemi e voglio installarlo lo stesso');
+const go=separate=>()=>{if(report.suspicious&&!sure.checked)return;close();const chosen=Object.fromEntries(Object.entries(selects).map(([p,s])=>[p,s.value]));if(report.suspicious&&!sure.checked)return;if(mine&&!separate)stop(mine);
+const id=registry.add(code,{separate,signer,rules:kept&&back.checked?undefined:chosen,recover:kept&&back.checked});if(id){emit('plugins:changed');emit('notice','Plugin installato: '+S.plugins[id].name)}};
+const buttons=replaces?[el('button','Installa separato',go(true)),el('button','Aggiorna plugin',go(false),'p')]:[el('button',old?'Installa separato':'Installa plugin',go(!!old),'p')];
+if(report.suspicious){for(const b of buttons)b.disabled=true;sure.onchange=()=>buttons.forEach(b=>b.disabled=!sure.checked)}
+modal(el('p',(replaces?'Aggiornare':'Installare')+' il plugin “'+m.name+'”?'),line('small',m.description),
+line('small','Versione '+(replaces?(old.version||'1.0.0')+' → ':'')+m.version+' · Autore: '+(m.author||'non dichiarato')+' (dichiarato dal plugin, non verificato)'),
 ...(m.changelog?[line('small','Novità: '+m.changelog)]:[]),
+...(old&&!replaces?[el('p','La firma non è la stessa del plugin che hai già: non lo sostituisce. Puoi installarlo a parte, senza i suoi dati e permessi.')]:[]),
 ...(!old&&others.length?[el('p','Esiste già un plugin con questo nome, di un altro autore. Questo viene installato a parte e non ne riceve dati né permessi.')]:[]),
-el('p',m.permissions.length?'Potrà:':'Non chiede permessi sui tuoi file.'),...rules,...(kept?[recover]:[]),
+line('b','Analisi di sicurezza'),...reportNodes(report),el('p',m.permissions.length?'Potrà:':'Non chiede permessi sui tuoi file.'),...rules,...(kept?[recover]:[]),
 line('small','Gira isolato: niente internet e niente chiavi API. Installa solo codice di cui ti fidi.'),...(diff?[line('b','Cosa cambia nel codice'),diff]:[view]),
-row(el('button','Annulla',close),...(old?[el('button','Installa separato',go(true)),el('button','Aggiorna plugin',go(false),'p')]:[el('button','Installa plugin',go(false),'p')])))}
+...(report.suspicious?[warn]:[]),row(el('button','Annulla',close),...buttons))}
 const remove=(id,options)=>{stop(id);registry.remove(id,options)};
 function ask(job,question){let answer;return turn(job)(done=>{const i=el('input','');i.ariaLabel='Risposta';answer=i;i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();done(i.value)}};
 modal(el('small','Domanda del plugin “'+job.plugin.name+'”. Non scrivere password o chiavi.'),el('p',question.slice(0,500)),i,row(el('button','Annulla',close),el('button','Rispondi',()=>done(i.value),'p')));i.focus()})}
@@ -99,4 +114,4 @@ const stop=id=>running.get(id)?.stop();
 const restart=id=>{const job=running.get(id);if(!job)return;job.stop();return run(id,job.command)};
 const isRunning=id=>running.has(id);
 const setLimit=ms=>limit=ms;
-export {PERMISSIONS,RULES,parse,install,remove,run,stop,restart,isRunning,pluginBusy,setLimit};
+export {reportNodes,PERMISSIONS,RULES,parse,install,remove,run,stop,restart,isRunning,pluginBusy,setLimit};

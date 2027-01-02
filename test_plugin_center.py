@@ -46,7 +46,11 @@ try:
 
     # dipendenze, errori, riavvio
     def add(code):
-        open_() if not visible() else None;area('Developer Studio');g.set_input_files('#pcenter input[aria-label="Importa un plugin"]',files=[{'name':'x.js','mimeType':'text/javascript','buffer':code.encode()}]);press('Installa plugin')
+        open_() if not visible() else None;area('Developer Studio');g.set_input_files('#pcenter input[aria-label="Importa un plugin"]',files=[{'name':'x.js','mimeType':'text/javascript','buffer':code.encode()}])
+        g.wait_for_selector('dialog[open] >> text=Analisi di sicurezza')
+        sure=g.locator('dialog label:has-text("voglio installarlo") input')
+        if sure.count(): sure.check()
+        press('Installa plugin')
     add(plugin('Figlio',"await lime.ui.log('figlio partito')",requires=['Base>=2.0.0']))
     area('Installati');ok('dipendenza mancante visibile',card('Figlio').locator('.pc-badge').inner_text()=='Mancano dipendenze')
     card('Figlio').locator('button:has-text("▶")').click();g.wait_for_selector('#out >> text=mancano i plugin richiesti');ok('non parte senza dipendenza','figlio partito' not in g.inner_text('#out'))
