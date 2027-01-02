@@ -52,7 +52,7 @@ try:
 
     # informazioni e Git
     INFO="const i=await lime.env.info();await lime.ui.log('info '+i.project+' '+i.os+' '+i.lime+' '+i.app);await lime.ui.log('stato '+JSON.stringify(await lime.git.status()));const l=await lime.git.log();await lime.ui.log('log '+(l&&l.map(x=>x.message+'/'+x.author)))"
-    add(plugin('Info',INFO,['info','git:read']));start('Info');ok('informazioni','info '+S()['project']['name']+' Linux 1.8.0 false' in out());ok('senza Git: null','stato null' in out() and 'log null' in out())
+    add(plugin('Info',INFO,['info','git:read']));start('Info');ok('informazioni','info '+S()['project']['name']+' Linux '+json.load(open('package.json'))['version']+' false' in out());ok('senza Git: null','stato null' in out() and 'log null' in out())
     g.click('#views >> text=Git');g.click('#side button:has-text("Inizializza Git")');g.fill('dialog input[aria-label=Nome]','Prova');press('Continua');g.wait_for_selector('#side >> text=Primo commit')
     g.evaluate("limeMonaco.editor.getModels().find(m=>m.uri.path==='/main.js').setValue('cambiato')");g.wait_for_timeout(700)
     before=S();start('Info');ok('stato e cronologia',('"branch":"main"' in out()) and '"name":"main.js","state":"modificato"' in out() and 'log Primo commit/Prova' in out());ok('Git non cambia niente',S()['files']==before['files'] and S()['git']==before['git'])

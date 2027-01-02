@@ -2,7 +2,7 @@
 import {execSync} from 'node:child_process';
 import fs from 'node:fs';
 const {scripts}=JSON.parse(fs.readFileSync('package.json','utf8'));
-const steps=[...scripts.test.split(' && '),'python3 test_desktop.py','python3 test_local.py'];
+const steps=[...scripts.test.split(' && '),'python3 test_desktop.py','python3 test_local.py','python3 test_folder.py'];
 const run=step=>{try{execSync(step,{stdio:'inherit',timeout:600000,env:{...process.env,LIME_APP_CI:'1'}});return true}catch{return false}};
 const retried=[],failed=[];
 for(const step of steps){console.log('\n=== '+step+' ===');if(run(step))continue;

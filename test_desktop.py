@@ -30,7 +30,7 @@ try:
   with sync_playwright() as p:
     E=[];proc,b,g=start(p);g.on('pageerror',lambda e:None if 'listener LEAK' in str(e) or str(e)=='Canceled' else E.append(str(e)))
     ok('si apre dai file dell’app, con l’editor completo',g.url=='app://lime/' and g.evaluate("!!window.limeMonaco"))
-    ok('nessun accesso diretto al sistema dalla pagina',g.evaluate("typeof require==='undefined'&&typeof process==='undefined'&&JSON.stringify(Object.keys(window.limeDesktop))==='[\"platform\",\"secrets\",\"terminal\"]'"))
+    ok('nessun accesso diretto al sistema dalla pagina',g.evaluate("typeof require==='undefined'&&typeof process==='undefined'&&JSON.stringify(Object.keys(window.limeDesktop))==='[\"platform\",\"secrets\",\"folder\",\"terminal\"]'"))
     state=lambda:g.evaluate("JSON.parse(localStorage.lime)")
     def term(c):g.click('#btabs button:has-text("Terminale")');g.fill('#cli',c);g.press('#cli','Enter')
     def make(name,text):

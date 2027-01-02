@@ -18,6 +18,7 @@ import {showAi,startAiUi} from './ui/ai-settings.js';
 import {addProvider,testProvider,find} from './ai/core/provider-manager.js';
 import {appMenu} from './ui/app-menu.js';
 import {openFromPc} from './storage/from-pc.js';
+import {openFolder,startLinked} from './storage/linked.js';
 import {saveAll} from './storage/backup.js';
 import {startKeep} from './storage/keep.js';
 import {startFolder} from './storage/safe-folder.js';
@@ -61,7 +62,7 @@ register('Tema','Lime',theme('#B7FF35'));register('Tema','Verde secondario',them
 for(const g of ['Trova e correggi tutti i bug','Spiega il file attivo','Genera i test','Crea README.md'])register('LIME AI',g,go(()=>ask(g)));
 register('LIME AI','Lavagna delle AI a blocchi',openBoard);register('Progetto','Plugin Center',()=>openCenter());register('LIME AI','Collaborazione tra più AI',go(()=>{ui.tab='Collaborazione';bottom()}));
 $('bcc').onclick=()=>show($('center').hidden);
-register('Progetto','Nuovo progetto',newProject);register('Progetto','Apri dal PC',openFromPc);register('Progetto','Gestisci progetti',manage);register('Git','Apri pannello Git',go(openGit));register('Git','Push su GitHub',go(gitQuick('push')));register('Git','Pull da GitHub',go(gitQuick('pull')));register('Vista','Apri Architecture Map',go(()=>{ui.view='Architecture Map';toggleSide(true);side()}));register('Plugin','Gestisci plugin',go(()=>{ui.view='Plugin';toggleSide(true);side()}));
+register('Progetto','Nuovo progetto',newProject);register('Progetto','Apri dal PC',openFromPc);register('Progetto','Apri cartella del PC',openFolder);register('Progetto','Gestisci progetti',manage);register('Git','Apri pannello Git',go(openGit));register('Git','Push su GitHub',go(gitQuick('push')));register('Git','Pull da GitHub',go(gitQuick('pull')));register('Vista','Apri Architecture Map',go(()=>{ui.view='Architecture Map';toggleSide(true);side()}));register('Plugin','Gestisci plugin',go(()=>{ui.view='Plugin';toggleSide(true);side()}));
 // Solo per i test: tempo massimo ridotto.
 if(new URLSearchParams(location.search).has('fastplugin'))setLimit(2000);
 // Tutto quello che legge i file parte solo quando ci sono.
@@ -71,7 +72,7 @@ for(const[n,id,k]of[['Trova','actions.find','Ctrl+F'],['Sostituisci','editor.act
 startMonaco({save,palette});
 window.claude?.use('sample').then(async s=>{if(!s)return;setSample(s);await testProvider((find('page')||addProvider('page')).id)});
 register('AI','AI Providers',()=>showAi(true,'Provider'));register('AI','Modelli locali',()=>showAi(true,'Modelli locali'));register('AI','Agenti e routing',()=>showAi(true,'Agenti e routing'));register('AI','Consumi',()=>showAi(true,'Consumi'));
-startPwa();startKeep();startFolder();startPython();startDebug();startLocal();startCollab(cancel);startBoard({add:addChat,show:showChat});}
+startPwa();startKeep();startFolder();startPython();startDebug();startLocal();startLinked();startCollab(cancel);startBoard({add:addChat,show:showChat});}
 if(!loading)start();else{modal(el('p','Carico i tuoi file…'));$('dlg').oncancel=e=>e.preventDefault();
 loading.then(()=>{$('dlg').oncancel=null;$('dlg').close();start()},()=>modal(el('p','Non riesco a leggere i tuoi file. Non ho modificato niente: chiudi le altre schede di LIME e ricarica.'),el('button','Ricarica',()=>location.reload(),'p')))}
 

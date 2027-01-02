@@ -4,7 +4,7 @@ const guardian=()=>({name:'Guardiano del salvataggio',trigger:'save',ext:'.js',o
 let S={files:{'main.js':"function somma(a, b) {\n  return a + b;\n}\n\nconsole.log('Totale:', somma(2, 3));\n",'index.html':'<h1>Ciao da LIME</h1>\n<script src="main.js"><\/script>\n'},open:['main.js','index.html'],active:'main.js',autos:[guardian()],snaps:[],log:[],set:{accent:'#B7FF35',size:14}};
 try{const d=JSON.parse(localStorage.getItem('lime'));if(d&&d.files)S=d}catch{}
 // Chi aveva già dei file li ritrova nel primo progetto.
-S.project??={id:'p1',name:'Il mio progetto'};S.git??=null;S.projects??={};
+S.project??={id:'p1',name:'Il mio progetto'};S.git??=null;S.linked??=null;S.projects??={};
 let stale=false;
 // I file degli snapshot si spostano in IndexedDB (vedi snapshot-manager): quando sono lì al sicuro,
 // qui resta solo il riferimento. "written" sono quelli già salvati interi nel browser: non si tolgono mai.

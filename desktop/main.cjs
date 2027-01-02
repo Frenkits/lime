@@ -2,7 +2,7 @@
 // proprio (app://lime). La pagina non ha accesso al sistema: può solo ciò che è elencato qui e nel preload.
 const {app,BrowserWindow,Menu,protocol,ipcMain,safeStorage,shell,session,dialog}=require('electron');
 const path=require('node:path'),fs=require('node:fs');
-const terminal=require('./terminal.cjs');
+const terminal=require('./terminal.cjs'),folder=require('./folder.cjs');
 let local=null;
 const ROOT=path.join(__dirname,'..','dist'),HOME='app://lime/';
 protocol.registerSchemesAsPrivileged([{scheme:'app',privileges:{standard:true,secure:true,supportFetchAPI:true,stream:true,codeCache:true}}]);
@@ -52,5 +52,5 @@ app.on('second-instance',()=>{if(!win)return;if(win.isMinimized())win.restore();
 app.whenReady().then(()=>{protocol.handle('app',serve);
 session.defaultSession.setPermissionRequestHandler((wc,permission,done,details)=>done(ALLOWED.has(permission)&&details.isMainFrame!==false&&ours(details.requestingUrl)));
 session.defaultSession.setPermissionCheckHandler((wc,permission,origin,details)=>ALLOWED.has(permission)&&details.isMainFrame!==false&&ours(origin));
-session.defaultSession.setSpellCheckerEnabled(false);secrets();local=terminal({handle,window:()=>win});menu();createWindow();app.on('activate',()=>{if(!win)createWindow()})});
+session.defaultSession.setSpellCheckerEnabled(false);secrets();folder({handle,window:()=>win,app,dialog,shell});local=terminal({handle,window:()=>win});menu();createWindow();app.on('activate',()=>{if(!win)createWindow()})});
 app.on('window-all-closed',()=>{if(process.platform!=='darwin')app.quit()})}

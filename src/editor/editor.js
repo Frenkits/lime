@@ -5,6 +5,7 @@ import {snapshot} from '../storage/snapshot-manager.js';
 import {paint} from './syntax.js';
 import {moveFile} from '../python/breakpoints.js';
 import {syncEditor} from './monaco.js';
+import {renamed} from '../storage/linked.js';
 import {openFile,tabs} from './tabs.js';
 import {run} from '../automation/execution-engine.js';
 import {fire} from '../automation/automation-engine.js';
@@ -15,9 +16,9 @@ function newFile(){const i=el('input','');i.placeholder='nome.js';i.ariaLabel='N
 i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();go()}};modal(i,el('button','Crea file',go,'p'));i.focus()}
 function renameFile(old){const i=el('input','');i.value=old;i.ariaLabel='Nuovo nome del file';
 const go=()=>{const n=i.value.trim();if(n===old)return close();if(!n||n==='__proto__'||Object.hasOwn(S.files,n))return i.select();if(!Object.hasOwn(S.files,old))return close();
-snapshot('Prima di rinominare '+old);S.files=Object.fromEntries(Object.entries(S.files).map(([k,v])=>[k===old?n:k,v]));S.open=S.open.map(x=>x===old?n:x);if(S.active===old)S.active=n;moveFile(old,n);close();render();emit('file:created',n)};
+snapshot('Prima di rinominare '+old);S.files=Object.fromEntries(Object.entries(S.files).map(([k,v])=>[k===old?n:k,v]));S.open=S.open.map(x=>x===old?n:x);if(S.active===old)S.active=n;moveFile(old,n);close();render();if(S.linked)renamed(old,n);emit('file:created',n)};
 i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();go()}};
-modal(el('p','Rinomina '+old),i,el('small','Gli import negli altri file non vengono aggiornati da soli.'),row(el('button','Annulla',close),el('button','Rinomina',go,'p')));i.focus();i.setSelectionRange(0,old.lastIndexOf('.')>0?old.lastIndexOf('.'):old.length)}
+modal(el('p','Rinomina '+old),i,el('small',(S.linked?'Vale anche sul PC. ':'')+'Gli import negli altri file non vengono aggiornati da soli.'),row(el('button','Annulla',close),el('button','Rinomina',go,'p')));i.focus();i.setSelectionRange(0,old.lastIndexOf('.')>0?old.lastIndexOf('.'):old.length)}
 function save(){if(!(S.active in S.files))return;persist();note('Console','Salvato '+S.active);emit('file:saved',S.active);fire('save',S.active)}
 // Esegui avvia il progetto: la pagina aperta, altrimenti index.html, altrimenti il file aperto.
 async function exec(){const n=S.active,entry=n.endsWith('.html')||n.endsWith('.py')||!Object.hasOwn(S.files,'index.html')?n:'index.html';const done=run(entry);

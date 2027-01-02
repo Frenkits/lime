@@ -1,3 +1,4 @@
+import {drawFiles} from './file-list.js';
 import {S,ui} from '../core/state.js';
 import {$,el,row,modal,close,confirmBox} from '../ui/components.js';
 import {openFile} from './tabs.js';
@@ -21,7 +22,7 @@ const NAV=[['Codice',[['Explorer','File del progetto'],['Cerca','Cerca testo in 
 function drawSide(){$('views').replaceChildren(...NAV.flatMap(([group,items])=>[el('small',group),...items.map(([v,help])=>tip(el('button',v,()=>{ui.view=v;side();if(v==='Git')refresh();if(v==='Architecture Map')closeDrawer()},(v===ui.view?'on':'')+(v==='Architecture Map'?' arch-nav':'')),help))]));
 const p=$('side');p.replaceChildren();
 if(ui.view==='Git')drawGit(p);if(ui.view==='Architecture Map')drawArchSide(p);if(ui.view==='Plugin')drawPlugins(p);
-if(ui.view==='Explorer'){Object.keys(S.files).sort().forEach(n=>p.append(row(el('button',n,()=>openFile(n)),Object.assign(el('button','✎',()=>renameFile(n)),{title:'Rinomina',ariaLabel:'Rinomina '+n}),el('button','×',()=>confirmBox('Eliminare '+n+'?',()=>{snapshot('Prima di eliminare '+n);delete S.files[n];S.open=S.open.filter(x=>x!==n);if(S.active===n)S.active=S.open[0]||'';render()})))));p.append(el('button','Nuovo file',newFile,'p'))}
+if(ui.view==='Explorer')drawFiles(p);
 if(ui.view==='Cerca'){const i=el('input',''),r=el('div','');i.placeholder='Cerca nel progetto';i.value=query;const go=()=>{query=i.value;emit('search:changed',query);r.replaceChildren();const q=query.toLowerCase();if(!q)return;let total=0;
 for(const[n,t]of Object.entries(S.files))t.split('\n').forEach((l,k)=>{if(!l.toLowerCase().includes(q))return;if(++total<=SHOWN)r.append(el('button',`${n}:${k+1} ${l.trim().slice(0,200)}`,()=>{openFile(n);reveal(k+1,1,l.length)}))});
 if(!total)r.append(el('small','Nessun risultato.'));else if(total>SHOWN)r.prepend(el('small',SHOWN+' di '+total.toLocaleString('it-IT',{useGrouping:'always'})+' risultati: scrivi di più per restringere.'))};
