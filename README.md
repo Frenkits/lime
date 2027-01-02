@@ -242,6 +242,18 @@ Dal terminale: `git add FILE` o `.`, `git reset FILE`, `git push`, `git pull`, `
 
 I plugin aggiungono comandi a LIME. Si gestiscono dalla scheda **Plugin**; i comandi compaiono anche nella Command Palette.
 
+### Plugin Center
+**Plugin → Apri Plugin Center** (o **Comandi → Plugin Center**).
+
+- **Esplora**: il catalogo incluso nell'app (7 plugin), con ricerca, categorie, ordinamento e scheda di dettaglio. Non scarica niente da internet; recensioni e negozio online non ci sono.
+- **Installati**: stato (attivo, disattivato, in esecuzione, con errori, mancano dipendenze), filtri, attiva, disattiva, ferma, riavvia, rimuovi e pagina di dettaglio con permessi, versioni, tempi, errori, attività e configurazione.
+- **Permessi**: tutti i plugin in una tabella, con **Revoca tutti**.
+- **Attività**: problemi, tempi, registro e **rapporto diagnostico** senza codice, dati, chiavi o token. La memoria del singolo plugin non si può misurare.
+- **Developer Studio**: per ora nuovo plugin, importazione ed elenco delle funzioni.
+- **Impostazioni**: permessi di partenza, tempo massimo, pulizia del registro e dei dati dei plugin rimossi.
+
+Nell'intestazione un plugin può indicare anche `category`, `icon` e `requires` (altri plugin necessari, per esempio `["Conta righe>=1.0.0"]`): se mancano, non parte.
+
 - **Esempi**: Conta righe, Ordina righe, Spiega con AI.
 - **Nuovo plugin**: crea un file di partenza nel progetto. Modificalo e premi **Installa il file attivo**.
 - **Importa un file .js**: prima di installare vedi versione, permessi richiesti e codice.
@@ -269,7 +281,7 @@ lime.command('Saluta', async () => {
 | `lime.ui.log`, `notify`, `ask` | nessuno |
 | `lime.storage.get(chiave)`, `set(chiave, valore)` (50 KB) | nessuno |
 
-**Sicurezza:** il plugin gira in un ambiente separato, senza accesso alla pagina, ai dati salvati, alle chiavi API o a internet. I permessi vengono controllati da LIME. Applicando le modifiche proposte viene prima creato uno snapshot. Se si blocca, viene fermato dopo 20 secondi. Installa comunque solo codice di cui ti fidi: con i permessi concessi può leggere o cambiare i tuoi file.
+**Sicurezza:** il plugin gira in un ambiente separato, senza accesso alla pagina, ai dati salvati, alle chiavi API o a internet. I permessi vengono controllati da LIME. Applicando le modifiche proposte viene prima creato uno snapshot. Se si blocca, viene fermato dopo 20 secondi (il tempo si cambia nelle impostazioni). Installa comunque solo codice di cui ti fidi: con i permessi concessi può leggere o cambiare i tuoi file.
 
 ## Eseguire il codice
 

@@ -29,8 +29,10 @@ try:
         g.locator('#side .card',has_text=name).first.locator('button',has_text='▶ Vai').click()
     idle=lambda:g.wait_for_function("!document.querySelector('iframe.plugin-box')",timeout=15000)
     def details(name='Prova'):
-        view();g.locator('#side .card',has_text=name).first.locator('text=Dettagli').click()
-    rule=lambda label,v:g.select_option('dialog select[aria-label="Permesso: '+label+'"]',v)
+        view();g.locator('#side .card',has_text=name).first.locator('text=Dettagli').click();g.wait_for_selector('#pcenter:not([hidden])')
+    rule=lambda label,v:g.select_option('#pcenter select[aria-label^="Permesso: '+label+'"]',v)
+    leave=lambda:g.click('#pcenter .pc-bar button:has-text("Chiudi")')
+    page=lambda:g.inner_text('#pcenter .pc-main')
     READ='leggere i file del progetto';WRITE='proporre nuovi file e modifiche'
     files=S()['files'];main=files['main.js']
 
@@ -38,13 +40,13 @@ try:
     v1=plugin('Prova',"await lime.ui.log('letto '+(await lime.files.read('main.js')).length);const n=await lime.storage.get('n')||0;await lime.storage.set('n',n+1)",['files:read'],author='Ric',reasons={'files:read':'per contare'})
     send(v1);ok('versione, autore e motivo prima di installare','1.0.0' in dlg() and 'Ric' in dlg() and 'per contare' in dlg());press('Installa plugin')
     start();idle();ok('consentito',('letto '+str(len(main))) in last())
-    details();rule(READ,'deny');press('Chiudi');start();idle();ok('negato (revocato)','permesso negato' in last())
-    details();rule(READ,'ask');press('Chiudi');start();g.wait_for_selector('dialog[open] >> text=vuole leggere');press('Nega');idle();ok('chiesto e negato','permesso negato' in last())
+    details();rule(READ,'deny');leave();start();idle();ok('negato (revocato)','permesso negato' in last())
+    details();rule(READ,'ask');leave();start();g.wait_for_selector('dialog[open] >> text=vuole leggere');press('Nega');idle();ok('chiesto e negato','permesso negato' in last())
     start();g.wait_for_selector('dialog[open]');g.wait_for_timeout(2500);press('Consenti per questo comando');idle();ok('chiesto e consentito (l’attesa non conta)','letto' in last())
     start();g.wait_for_selector('dialog[open]');g.keyboard.press('Escape');idle();ok('Esc vale come no','permesso negato' in last())
-    details();ok('registro attività','negato' in dlg() and 'eseguito' in dlg());rule(READ,'allow');press('Chiudi')
+    details();ok('registro attività','negato' in page() and 'eseguito' in page());rule(READ,'allow');leave()
     add(plugin('Doppio',"await Promise.all([lime.files.list(),lime.files.read('main.js')]);await lime.ui.log('due insieme')",['files:read']))
-    details('Doppio');rule(READ,'ask');press('Chiudi');start('Doppio');g.wait_for_selector('dialog[open]');press('Consenti per questo comando');idle();ok('due richieste insieme, una sola domanda','due insieme' in out())
+    details('Doppio');rule(READ,'ask');leave();start('Doppio');g.wait_for_selector('dialog[open]');press('Consenti per questo comando');idle();ok('due richieste insieme, una sola domanda','due insieme' in out())
 
     # modifiche: solo proposte
     add(plugin('Scrive',"await lime.files.write('main.js','CAMBIATO');await lime.files.write('nuovo.js','1');await lime.ui.log('vedo '+await lime.files.read('main.js'))",['files:read','files:write']))
@@ -68,18 +70,18 @@ try:
     fake=plugin('Prova',"await lime.ui.log(JSON.stringify(await lime.storage.get('n')))",author='Altro')
     send(fake);ok('omonimo: niente aggiornamento','altro autore' in dlg() and g.locator('dialog button:has-text("Aggiorna")').count()==0);press('Installa plugin')
     ok('omonimo a parte, senza dati',P('p-prova~2')['data']=={} and P()['version']=='2.0.0')
-    details();press('Torna alla 1.0.0');press('Conferma');ok('rollback con i dati',P()['version']=='1.0.0' and P()['data']['n']==n and P()['history'][0]['version']=='2.0.0');press('Chiudi')
+    details();g.click('#pcenter button:has-text("Torna alla 1.0.0")');press('Conferma');ok('rollback con i dati',P()['version']=='1.0.0' and P()['data']['n']==n and P()['history'][0]['version']=='2.0.0');leave()
     send(plugin('Futuro','',apiVersion=2)) if False else None
     view();g.set_input_files('#side input[type=file]',files=[{'name':'z.js','mimeType':'text/javascript','buffer':plugin('Futuro','',apiVersion=2).encode()}]);g.wait_for_selector('#out >> text=versione 2 delle funzioni');ok('versione dell’API controllata','p-futuro' not in S()['plugins'])
 
     # configurazione
     details()
-    with g.expect_download() as d: press('Salva configurazione')
+    with g.expect_download() as d: g.click('#pcenter button:has-text("Salva configurazione")')
     cfg=json.load(open(d.value.path()));ok('configurazione salvata',cfg['data']['n']==n and cfg['rules']=={'files:read':'allow'})
     cfg['data']={'n':99};cfg['rules']={'files:read':'deny','files:write':'allow'}
-    g.set_input_files('dialog input[type=file]',files=[{'name':'c.json','mimeType':'application/json','buffer':json.dumps(cfg).encode()}]);press('Conferma')
-    ok('ripristinata, senza permessi in più',P()['data']=={'n':99} and P()['rules']=={'files:read':'deny'});press('Chiudi')
-    details('Doppio');g.set_input_files('dialog input[type=file]',files=[{'name':'c.json','mimeType':'application/json','buffer':json.dumps(cfg).encode()}]);press('Conferma');ok('di un altro plugin: rifiutata',P('p-doppio')['data']=={});press('Chiudi')
+    g.set_input_files('#pcenter input[aria-label="Ripristina configurazione"]',files=[{'name':'c.json','mimeType':'application/json','buffer':json.dumps(cfg).encode()}]);press('Conferma')
+    ok('ripristinata, senza permessi in più',P()['data']=={'n':99} and P()['rules']=={'files:read':'deny'});leave()
+    details('Doppio');g.set_input_files('#pcenter input[aria-label="Ripristina configurazione"]',files=[{'name':'c.json','mimeType':'application/json','buffer':json.dumps(cfg).encode()}]);press('Conferma');ok('di un altro plugin: rifiutata',P('p-doppio')['data']=={});leave()
 
     # copia di tutto
     g.click('text=App');

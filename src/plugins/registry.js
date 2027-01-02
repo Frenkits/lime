@@ -1,15 +1,25 @@
 // I plugin installati: versioni, regole dei permessi, dati, registro. Qui non si esegue codice.
 import {S,persist} from '../core/state.js';
 import {emit} from '../core/event-bus.js';
-import {PERMISSIONS,RULES,parse} from './manifest.js';
-S.plugins??={};S.pluginTrash??={};
+import {PERMISSIONS,RULES,NEED,parse} from './manifest.js';
+S.plugins??={};S.pluginTrash??={};S.pluginSettings??={};
 const KEEP=3,LOG=30;
 const object=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
 // Regole valide solo per i permessi che il plugin chiede; i nuovi prendono il valore indicato.
 const rulesFor=(permissions,old,fresh)=>Object.fromEntries(permissions.map(p=>[p,Object.hasOwn(RULES,old?.[p])?old[p]:typeof fresh==='function'?fresh(p):fresh]));
 // Chi aveva già installato un plugin aveva accettato tutto: resta così.
 const ruleOf=(plugin,p)=>plugin.rules?.[p]??'allow';
-const defaultRule=p=>p==='ai'?'ask':'allow';
+const defaultRule=p=>Object.hasOwn(RULES,S.pluginSettings.defaults?.[p])?S.pluginSettings.defaults[p]:p==='ai'?'ask':'allow';
+const seconds=()=>[10,20,60,120].includes(S.pluginSettings.seconds)?S.pluginSettings.seconds:20;
+function settings(change){Object.assign(S.pluginSettings,change);persist();emit('plugins:changed')}
+const newer=(a,b)=>{const x=a.split('.').map(Number),y=b.split('.').map(Number);for(let i=0;i<3;i++)if(x[i]!==y[i])return x[i]>y[i];return false};
+// Le dipendenze che non ci sono, sono spente o sono troppo vecchie.
+function missing(plugin){return(plugin.requires||[]).filter(r=>{const[,name,min]=r.match(NEED);
+return!Object.values(S.plugins).some(x=>x!==plugin&&x.enabled&&x.name.toLowerCase()===name.trim().toLowerCase()&&!(min&&newer(min,x.version||'1.0.0')))})}
+// Quante volte è partito, quanto ci ha messo, se è andato male.
+function measured(plugin,{ms,start,error}){const s=plugin.stats??={runs:0,errors:0,total:0};s.runs++;s.total+=ms;s.last=ms;s.start=start;s.lastError=error?String(error).slice(0,300):'';if(error)s.errors++}
+function clearLogs(){for(const x of Object.values(S.plugins)){x.log=[];delete x.stats}persist();emit('plugins:changed')}
+function clearTrash(){S.pluginTrash={};persist();emit('plugins:changed')}
 function log(plugin,text){(plugin.log??=[]).unshift({t:Date.now(),text:String(text).slice(0,300)});plugin.log.length=Math.min(plugin.log.length,LOG);persist()}
 // Lo stesso plugin = stesso nome e stesso autore. Un omonimo di un altro autore non eredita niente.
 function find(m){const same=Object.entries(S.plugins).filter(([id,x])=>(x.base||id)===m.id);
@@ -22,15 +32,15 @@ function save(id,next){const before=S.plugins[id];S.plugins[id]=next;if(persist(
 function add(code,{rules,separate,recover}={}){const m=parse(code),{mine}=find(m);
 if(mine&&!separate){const old=S.plugins[mine],changed=old.code!==code;
 const next=record({...m,id:mine,name:old.name,base:old.base||m.id},code,{enabled:old.enabled,data:old.data||{},rules:rulesFor(m.permissions,rules??old.rules,p=>old.permissions.includes(p)?ruleOf(old,p):defaultRule(p)),
-history:changed?[{version:old.version||'1.0.0',code:old.code,date:Date.now()},...old.history||[]].slice(0,KEEP):old.history||[],log:old.log||[]});
+date:changed?Date.now():old.date,history:changed?[{version:old.version||'1.0.0',code:old.code,date:Date.now()},...old.history||[]].slice(0,KEEP):old.history||[],log:old.log||[]});
 if(!save(mine,next))return null;log(next,'aggiornato dalla versione '+(old.version||'1.0.0')+' alla '+m.version);return mine}
 const{id,name}=freeSlot(m),kept=recover?recoverable(m):null;
-const next=record({...m,id,name,base:m.id},code,{enabled:true,data:kept?.data||{},rules:rulesFor(m.permissions,rules??kept?.rules,defaultRule),history:[],log:[]});
+const next=record({...m,id,name,base:m.id},code,{enabled:true,data:kept?.data||{},rules:rulesFor(m.permissions,rules??kept?.rules,defaultRule),date:Date.now(),history:[],log:[]});
 if(!save(id,next))return null;if(kept)delete S.pluginTrash[id];log(next,'installata la versione '+m.version+(kept?', con i dati di prima':''));return id}
 // Torna a una versione precedente: dati e scelte sui permessi restano; quella di adesso si può riprendere.
 function rollback(id,index){const old=S.plugins[id],h=old?.history?.[index];if(!h)return false;const m=parse(h.code);
 const history=[{version:old.version||'1.0.0',code:old.code,date:Date.now()},...old.history.filter((_,i)=>i!==index)].slice(0,KEEP);
-const next=record({...m,id,name:old.name,base:old.base||m.id},h.code,{enabled:old.enabled,data:old.data||{},rules:rulesFor(m.permissions,old.rules,'ask'),history,log:old.log||[]});
+const next=record({...m,id,name:old.name,base:old.base||m.id},h.code,{enabled:old.enabled,data:old.data||{},rules:rulesFor(m.permissions,old.rules,'ask'),date:Date.now(),history,log:old.log||[]});
 if(!save(id,next))return false;log(next,'tornato alla versione '+m.version);emit('plugins:changed');return true}
 // Rimuovendo, i dati restano da parte finché non chiedi di eliminarli.
 function remove(id,{erase=false}={}){const x=S.plugins[id];if(!x)return;delete S.plugins[id];
@@ -46,4 +56,4 @@ x.data=data;x.rules=rulesFor(x.permissions,c.rules,p=>ruleOf(x,p));log(x,'config
 function restored(saved,data){const m=parse(saved.code);if(Object.hasOwn(S.plugins,m.id))return;
 const history=(Array.isArray(saved.history)?saved.history:[]).filter(h=>{try{parse(h.code);return true}catch{return false}}).slice(0,KEEP).map(h=>({version:parse(h.code).version,code:h.code,date:+h.date||0}));
 S.plugins[m.id]={...m,base:m.id,code:saved.code,enabled:false,data,rules:rulesFor(m.permissions,saved.rules,defaultRule),history,log:[]}}
-export {add,find,recoverable,rollback,remove,setRule,config,restoreConfig,restored,log,ruleOf,rulesFor,defaultRule};
+export {settings,seconds,missing,measured,clearLogs,clearTrash,newer,add,find,recoverable,rollback,remove,setRule,config,restoreConfig,restored,log,ruleOf,rulesFor,defaultRule};

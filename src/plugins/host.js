@@ -11,7 +11,8 @@ import {PAGE,SDK} from './sandbox.js';
 import {PERMISSIONS,RULES,parse} from './manifest.js';
 import * as registry from './registry.js';
 const NEEDS={'files.list':'files:read','files.read':'files:read','editor.active':'files:read','files.write':'files:write','ai.ask':'ai'};
-let limit=20000;
+// Il tempo massimo si sceglie nelle impostazioni dei plugin; le prove possono accorciarlo.
+let limit=0;
 const running=new Map();
 const pluginBusy=()=>running.size>0;
 const short=p=>PERMISSIONS[p].split(' (')[0];
@@ -69,28 +70,33 @@ throw new Error('funzione sconosciuta: '+op)}
 function offer(job){const{plugin}=job,files=[...job.changes].filter(([n,t])=>S.files[n]!==t).map(([name,content])=>({name,content}));if(!files.length)return;
 const names=files.map(f=>f.name).join(', ');
 if(pending()||isBusy()){registry.log(plugin,'modifiche non proposte: '+names);return note('Console',plugin.name+': modifiche a '+names+' non proposte, c’è già un’altra richiesta in Attività AI.')}
-propose({note:'Modifiche proposte dal plugin “'+plugin.name+'” (comando “'+job.command+'”). Nessun file è ancora cambiato.',label:'Prima del plugin '+plugin.name,files,base:Object.fromEntries(files.map(f=>[f.name,S.files[f.name]]))});
+emit('plugins:proposal');propose({note:'Modifiche proposte dal plugin “'+plugin.name+'” (comando “'+job.command+'”). Nessun file è ancora cambiato.',label:'Prima del plugin '+plugin.name,files,base:Object.fromEntries(files.map(f=>[f.name,S.files[f.name]]))});
 registry.log(plugin,'proposte modifiche a '+names);note('Console',plugin.name+' propone modifiche a '+names+': controllale in Attività AI.');ui.tab='Attività AI';bottom()}
 // Ogni comando parte in un ambiente nuovo, che viene distrutto alla fine.
 function run(id,command){const plugin=S.plugins[id];if(!plugin?.enabled||!plugin.commands.includes(command))return Promise.resolve(false);
 if(running.has(id)){emit('notice',plugin.name+' è già in esecuzione.');return Promise.resolve(false)}
+const lacking=registry.missing(plugin);if(lacking.length){const why='mancano i plugin richiesti: '+lacking.join(', ');emit('notice',plugin.name+': '+why);ui.tab='Console';bottom();note('Console',plugin.name+': '+why);registry.log(plugin,'“'+command+'” non avviato: '+why);return Promise.resolve(false)}
 ui.tab='Console';bottom();
 return new Promise(done=>{const frame=el('iframe','');frame.sandbox='allow-scripts';frame.hidden=true;frame.className='plugin-box';frame.title='Plugin '+plugin.name;frame.srcdoc=PAGE;
-const job={plugin,command,changes:new Map(),asked:{},refused:new Set(),ai:0,pending:0,abort:new AbortController()};let timer;
+const job={plugin,command,changes:new Map(),asked:{},refused:new Set(),ai:0,pending:0,abort:new AbortController(),born:performance.now(),work:0,since:null,start:0};let timer;
 const end=error=>{if(job.over)return;job.over=true;if(job.dialog)close();clearTimeout(timer);removeEventListener('message',hear);frame.remove();job.abort.abort();running.delete(id);
+if(job.since!==null)job.work+=performance.now()-job.since;registry.measured(plugin,{ms:Math.round(job.work),start:Math.round(job.start),error});
 registry.log(plugin,'“'+command+'”: '+(error?'non riuscito ('+error+')':'eseguito'));
-if(error){note('Console','Plugin '+plugin.name+': '+error);if(job.changes.size)note('Console',plugin.name+': le modifiche non finite sono state scartate.')}else offer(job);side();done(!error)};
+if(error){note('Console','Plugin '+plugin.name+': '+error);if(job.changes.size)note('Console',plugin.name+': le modifiche non finite sono state scartate.')}else offer(job);side();emit('plugins:changed');done(!error)};
 // Il tempo scorre solo mentre lavora il plugin, non mentre aspetta te o l'AI.
-const watch=()=>{clearTimeout(timer);if(!job.pending)timer=setTimeout(()=>end('fermato: non rispondeva.'),limit)};
+const watch=()=>{clearTimeout(timer);const now=performance.now();
+if(!job.pending){job.since??=now;timer=setTimeout(()=>end('fermato: non rispondeva.'),limit||registry.seconds()*1000)}
+else if(job.since!==null){job.work+=now-job.since;job.since=null}};
 const post=m=>frame.contentWindow?.postMessage(m,'*');
 const hear=async e=>{if(e.source!==frame.contentWindow||!e.data)return;const d=e.data;
-if(d.t==='ready'){post({start:SDK+plugin.code});post({t:'run',name:command})}
+if(d.t==='ready'){job.start=performance.now()-job.born;post({start:SDK+plugin.code});post({t:'run',name:command})}
 else if(d.t==='done')end();else if(d.t==='error')end(String(d.m).slice(0,500));
 else if(d.t==='call'){if(++job.calls>2000)return end('fermato: troppe richieste.');job.pending++;watch();let reply;
 try{reply={t:'reply',id:d.id,value:await perform(job,String(d.op),Array.isArray(d.a)?d.a:[])}}catch(x){reply={t:'reply',id:d.id,error:x.message}}
 if(running.get(id)!==job)return;job.pending--;watch();post(reply)}};
-job.calls=0;job.stop=()=>end('fermato da te.');running.set(id,job);addEventListener('message',hear);watch();document.body.append(frame);side()})}
+job.calls=0;job.stop=()=>end('fermato da te.');running.set(id,job);addEventListener('message',hear);watch();document.body.append(frame);side();emit('plugins:changed')})}
 const stop=id=>running.get(id)?.stop();
+const restart=id=>{const job=running.get(id);if(!job)return;job.stop();return run(id,job.command)};
 const isRunning=id=>running.has(id);
 const setLimit=ms=>limit=ms;
-export {PERMISSIONS,RULES,parse,install,remove,run,stop,isRunning,pluginBusy,setLimit};
+export {PERMISSIONS,RULES,parse,install,remove,run,stop,restart,isRunning,pluginBusy,setLimit};
