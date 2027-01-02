@@ -1,6 +1,7 @@
 # Cartella del PC nell'app desktop: file veri su disco; solo le finestre di sistema sono simulate.
 # Uso: xvfb-run -a python3 test_folder.py   (dopo npm run build)
-import subprocess,time,os,json,shutil,tempfile,urllib.request
+import subprocess,time,os,json,shutil,tempfile,urllib.request,threading
+from http.server import ThreadingHTTPServer,BaseHTTPRequestHandler
 from playwright.sync_api import sync_playwright
 ROOT=os.path.dirname(os.path.abspath(__file__))
 BIN=subprocess.check_output(['node','-p','require("electron")'],cwd=ROOT,text=True).strip()
@@ -31,6 +32,20 @@ def start(p):
         time.sleep(0.5)
     g=pages[0];g.wait_for_selector('#ed.mon .view-lines',timeout=60000);g.wait_for_timeout(800)
     return proc,b,g
+# Un'AI finta in locale: risponde con ciò che la prova le mette in "reply".
+reply={};asked=[]
+class AI(BaseHTTPRequestHandler):
+    def log_message(self,*a):pass
+    def head(s):
+        s.send_response(200)
+        for k in ['Origin','Headers','Methods']:s.send_header('Access-Control-Allow-'+k,'*')
+        s.end_headers()
+    def do_OPTIONS(s):s.head()
+    def do_GET(s):s.head();s.wfile.write(b'{"data":[{"id":"m"}]}')
+    def do_POST(s):
+        asked.append(s.rfile.read(int(s.headers['content-length'])).decode());s.head()
+        s.wfile.write(('data: '+json.dumps({'choices':[{'delta':{'content':json.dumps(reply)},'finish_reason':'stop'}],'usage':{'prompt_tokens':5,'completion_tokens':5}})+'\n\ndata: [DONE]\n\n').encode())
+srv=ThreadingHTTPServer(('localhost',8829),AI);threading.Thread(target=srv.serve_forever,daemon=True).start()
 proc=None
 try:
   with sync_playwright() as p:
@@ -109,6 +124,51 @@ return out}""")
     type_in_name='main.js';openf('main.js');type_in('main.js','non salvato\n');put('src/util/altro.js','x\n')
     b.close();proc.terminate();proc.wait(20);proc,b,g=start(p);watch(g);g.wait_for_timeout(1500)
     ok('alla riapertura: collegata, con la modifica non salvata e il file nuovo di fuori',S()['linked']['path'].endswith('sito') and S()['files']['main.js']=='non salvato\n' and S()['files'].get('src/util/altro.js')=='x\n' and get('main.js')!=b'non salvato\n')
+
+    # l'AI propone file e cartelle: sul PC arrivano solo con il tuo sì
+    g.evaluate("""()=>{const d=JSON.parse(localStorage.lime);d.ai.providers.push({id:'finta',type:'custom',name:'Finta',endpoint:'http://localhost:8829/v1',model:'m',models:[{id:'m'}],status:'ok'});localStorage.lime=JSON.stringify(d)}""");g.reload();g.wait_for_selector('#ed.mon .view-lines');g.wait_for_timeout(1500)
+    g.select_option('#model','finta|m')
+    reply.update({'note':'ecco','folders':['immagini/icone','./bozze/','../su','node_modules/y'],'files':[{'name':'./pagine/chi.html','content':'<h1>Chi</h1>\n'},{'name':'main.js','content':'dall AI\n'},{'name':'../fuori.txt','content':'PRESO'},{'name':'.git/config','content':'PRESO'}]})
+    def ask():g.keyboard.press('Control+k');g.keyboard.type('crea qualcosa di nuovo');g.keyboard.press('Enter');g.wait_for_timeout(300);g.wait_for_selector('#out .proposal-list')
+    openf('main.js');had=get('main.js');ask();t=g.inner_text('#out')
+    ok('proposta: elenco di nuovi, modificati e cartelle',all(x in t for x in ['nuova cartella  immagini/icone/','nuova cartella  bozze/','nuovo file      pagine/chi.html','modificato      main.js']))
+    ok('i nomi pericolosi restano fuori, e lo dice','Nomi non validi' in t and 'nuovo file      ../fuori.txt' not in t and 'nuova cartella  node_modules' not in t)
+    ok('prima del sì sul PC non cambia niente',not there('pagine') and not there('immagini') and not there('bozze') and get('main.js')==had)
+    if os.environ.get('LIME_SHOT'):
+        g.evaluate("()=>{document.querySelector('#bot').style.height='520px';dispatchEvent(new Event('resize'));document.querySelector('#out .proposal-list').scrollIntoView()}");g.wait_for_timeout(500);g.screenshot(path=os.environ['LIME_SHOT'].replace('.png','-ai.png'));g.evaluate("document.querySelector('#bot').style.height=''")
+    g.click('#out button:text-is("Scarta")');g.wait_for_timeout(600);ok('scarta: niente di niente',not there('pagine') and not there('immagini') and get('main.js')==had)
+    ask();g.click('#out button:text-is("Applica e scrivi sul PC")');g.wait_for_timeout(1500)
+    ok('dopo il sì: file, sottocartelle e cartelle vuote sul PC',get('pagine/chi.html')==b'<h1>Chi</h1>\n' and get('main.js')==b'dall AI\n' and os.path.isdir(os.path.join(work,'immagini/icone')) and os.path.isdir(os.path.join(work,'bozze')))
+    ok('del file modificato resta la copia di prima',had in copies())
+    ok('fuori dalla cartella non è cambiato niente',open(outside).read()=='non toccare' and get('.git/config')==b'[x]\n')
+    ok('le cartelle vuote si vedono',g.locator('#side summary:text-is("bozze")').count()==1 and g.locator('#side summary:text-is("icone")').count()==1)
+    g.click('#side button[aria-label="Elimina cartella bozze"]');press('Conferma');g.wait_for_timeout(1000);ok('una cartella vuota si elimina solo se lo confermi',not there('bozze') and g.locator('#side summary:text-is("bozze")').count()==0)
+    put('immagini/icone/x.txt','mio\n');r=g.evaluate("async()=>{try{await limeDesktop.folder.rmdir(JSON.parse(localStorage.lime).linked.id,'immagini/icone');return 1}catch{return 0}}");ok('una cartella con dentro qualcosa non si cancella',r==0 and there('immagini/icone/x.txt'))
+    # cambiato fuori tra la richiesta e il sì
+    reply.clear();reply.update({'note':'n','files':[{'name':'main.js','content':'AI 2\n'}]});ask();put('main.js','fuori 2\n');g.click('#out button:text-is("Applica e scrivi sul PC")');g.wait_for_timeout(1500)
+    ok('cambiato fuori: non si sovrascrive',get('main.js')==b'fuori 2\n')
+    # un file con chiavi rimasto sul PC: mai sovrascritto, e mai mandato all'AI
+    reply.clear();reply.update({'note':'n','files':[{'name':'.env','content':'PRESO\n'}]});ask();g.click('#out button:text-is("Applica e scrivi sul PC")');g.wait_for_timeout(1500)
+    ok('.env non si sovrascrive',get('.env')==b'SEGRETO=abc\n');ok('chiavi mai mandate all’AI',not any('SEGRETO=abc' in x or 'sk-abcdef' in x for x in asked))
+
+    # anche dalla Lavagna AI e dalla collaborazione
+    def lavagna():
+        g.evaluate("""()=>{const d=JSON.parse(localStorage.lime);const n=(id,role,name,x,edit)=>({id,role,name,m:'finta|m',note:'',see:'all',files:[],edit,x,y:160});
+d.boards={now:'Prova',all:{Prova:{request:'crea',pos:{x:40,y:160},nodes:[n('n1','code','Programma',360,true),n('n2','answer','Risponde',680,false)],edges:[{from:'start',to:'n1',type:'pass',rounds:1},{from:'n1',to:'n2',type:'pass',rounds:1}]}}};localStorage.lime=JSON.stringify(d)}""");g.reload();g.wait_for_selector('#ed.mon .view-lines');g.wait_for_timeout(1500)
+        g.keyboard.press('Control+k');g.keyboard.type('Lavagna delle AI');g.keyboard.press('Enter');g.wait_for_selector('#board .bd-node');g.click('.bd-bar button:text-is("▶ Avvia")');g.click('#dlg button:text-is("Avvia")')
+        g.wait_for_function("JSON.parse(localStorage.lime).proposal",timeout=30000)
+    reply.clear();reply.update({'note':'n','folders':['da-lavagna'],'files':[{'name':'da-lavagna/piano/uno.txt','content':'uno\n'}]});lavagna()
+    ok('lavagna: propone, ma non scrive',not there('da-lavagna'))
+    def applica():
+        if g.locator('#board').is_visible():g.reload();g.wait_for_selector('#ed.mon .view-lines');g.wait_for_timeout(1500)
+        g.click('#btabs button:text-is("Attività AI")');g.click('#out button:text-is("Applica e scrivi sul PC")');g.wait_for_timeout(1500)
+    applica();ok('lavagna: dopo il sì, sul PC',there('da-lavagna/piano/uno.txt') and get('da-lavagna/piano/uno.txt')==b'uno\n')
+    reply.clear();reply.update({'note':'n','agree':True,'ok':True,'folders':['da-squadra'],'files':[{'name':'da-squadra.txt','content':'due\n'}]})
+    g.evaluate("""()=>{const d=JSON.parse(localStorage.lime);delete d.proposal;d.collab={on:true,team:{members:[{m:'finta|m',role:'code'},{m:'finta|m',role:'check'}],coord:0,rounds:1},teams:{}};localStorage.lime=JSON.stringify(d)}""");g.reload();g.wait_for_selector('#ed.mon .view-lines');g.wait_for_timeout(1500)
+    g.keyboard.press('Control+k');g.keyboard.type('crea qualcosa di nuovo');g.keyboard.press('Enter');g.click('#dlg button:text-is("Avvia")');g.wait_for_function("JSON.parse(localStorage.lime).proposal",timeout=30000)
+    ok('collaborazione: propone, ma non scrive',not there('da-squadra') and not there('da-squadra.txt'))
+    applica();ok('collaborazione: dopo il sì, sul PC',os.path.isdir(os.path.join(work,'da-squadra')) and there('da-squadra.txt'))
+    openf('main.js');type_in('main.js','non salvato\n')
 
     # gli altri progetti restano come prima
     g.select_option('#project',label='Il mio progetto');g.wait_for_timeout(800);ok('l’altro progetto è com’era e non è collegato',S()['files']==before and S()['linked'] is None)

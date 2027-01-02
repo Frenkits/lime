@@ -7,6 +7,7 @@ secrets:Object.freeze({status:()=>ipcRenderer.invoke('secrets:status'),save:text
 // Cartella del PC: si passano nomi di file, mai percorsi.
 folder:Object.freeze({open:()=>ipcRenderer.invoke('folder:open'),scan:id=>ipcRenderer.invoke('folder:scan',{id:String(id)}),
 write:({id,name,content,expected,force})=>ipcRenderer.invoke('folder:write',{id:String(id),name:String(name),content:String(content),expected:expected==null?null:String(expected),force:force===true}),
+mkdir:(id,name)=>ipcRenderer.invoke('folder:mkdir',{id:String(id),name:String(name)}),rmdir:(id,name)=>ipcRenderer.invoke('folder:rmdir',{id:String(id),name:String(name)}),
 rename:(id,from,to)=>ipcRenderer.invoke('folder:rename',{id:String(id),from:String(from),to:String(to)}),trash:(id,name)=>ipcRenderer.invoke('folder:trash',{id:String(id),name:String(name)}),forget:id=>ipcRenderer.invoke('folder:forget',{id:String(id)})}),
 // Terminale Locale: la pagina chiede, il sistema conferma.
 terminal:Object.freeze({status:()=>ipcRenderer.invoke('terminal:status'),enable:()=>ipcRenderer.invoke('terminal:enable'),disable:()=>ipcRenderer.invoke('terminal:disable'),folder:()=>ipcRenderer.invoke('terminal:folder'),

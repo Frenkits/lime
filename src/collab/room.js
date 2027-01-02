@@ -92,8 +92,8 @@ extra:'\nFile attivo: '+S.active+(S.active.endsWith('.py')?'\nIl file è Python:
 const dissent=r.dissent.length?'\n\nNon tutti sono d’accordo:\n'+r.dissent.map(d=>'- '+d.who+': '+d.why).join('\n'):r.checked?'\n\nNessuna obiezione nel controllo finale.':'\n\nRisposta conclusa senza il controllo degli altri.';
 const lost=r.failed.length?'\n\nNon applicabili, quindi non proposte: le modifiche a '+r.failed.join(', ')+'.':'';
 open=false;add({kind:'final',text:r.answer+dissent+lost});
-if(r.files.length)propose({note:'Modifiche proposte dalla squadra: '+who.map(m=>m.label).join(' + ')+'. La spiegazione è nella scheda “Collaborazione”.',files:r.files,collab:true,base:Object.fromEntries(r.files.filter(f=>Object.hasOwn(base,f.name)).map(f=>[f.name,base[f.name]]))});
-note('Attività AI','Collaborazione conclusa'+(r.files.length?': c’è una proposta da approvare.':'.'))}
+if(r.files.length||r.folders.length)propose({folders:r.folders,note:'Modifiche proposte dalla squadra: '+who.map(m=>m.label).join(' + ')+'. La spiegazione è nella scheda “Collaborazione”.',files:r.files,collab:true,base:Object.fromEntries(r.files.filter(f=>Object.hasOwn(base,f.name)).map(f=>[f.name,base[f.name]]))});
+note('Attività AI','Collaborazione conclusa'+(r.files.length||r.folders.length?': c’è una proposta da approvare.':'.'))}
 catch(e){add({kind:'error',text:e.cancelled||ctl.signal.aborted?'Collaborazione fermata. Nessun file è stato modificato.':'Collaborazione non riuscita: '+e.message})}
 clearInterval(clock);running=null;release();if(isLeaving())return;S.chatRunning=false;persist();bottom()}
 function interject(text){running.notes.push(clean(text));add({kind:'user',text:clean(text),phase:'Intervento'})}

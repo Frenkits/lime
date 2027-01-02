@@ -10,7 +10,7 @@ import {gitBusy,forget} from '../git/repo.js';
 import {forgetArchitecture} from '../architecture/client.js';
 import {pluginBusy} from '../plugins/host.js';
 import {forget as forgetFolder} from './linked.js';
-const KEYS=['files','open','active','autos','snaps','activity','set','log','git','runs','previewData','chat','chatRunning','debug','boards','linked'];
+const KEYS=['files','open','active','autos','snaps','activity','set','log','git','runs','previewData','chat','chatRunning','debug','boards','linked','folders'];
 const TEMPLATES={
 'Sito web':{'index.html':'<link rel="stylesheet" href="style.css">\n<h1>Ciao</h1>\n<script src="main.js"><\/script>\n','style.css':'body { font-family: sans-serif; }\n','main.js':"console.log('Pronto');\n"},
 'Script JavaScript':{'main.js':"console.log('Pronto');\n"},
@@ -20,11 +20,11 @@ const pack=()=>Object.fromEntries(KEYS.map(k=>[k,S[k]]));
 const list=()=>[{...S.project},...Object.entries(S.projects).map(([id,p])=>({id,name:p.name}))].sort((a,b)=>a.name.localeCompare(b.name,'it'));
 const uniqueName=(name,skip)=>{const base=name.trim().slice(0,60)||'Progetto',used=new Set(list().filter(p=>p.id!==skip).map(p=>p.name));let n=base,i=2;while(used.has(n))n=base+' '+i++;return n};
 const newData=(files,extra={})=>{const names=Object.keys(files),first=['index.html','main.js','main.py'].find(n=>n in files)||names[0]||'';
-return{files:{...files},open:first?[first]:[],active:first,autos:[guardian()],snaps:[],activity:[],set:{...S.set},log:[],git:null,runs:[],chat:[],debug:null,boards:null,linked:null,...extra}};
+return{files:{...files},open:first?[first]:[],active:first,autos:[guardian()],snaps:[],activity:[],set:{...S.set},log:[],git:null,runs:[],chat:[],debug:null,boards:null,linked:null,folders:[],...extra}};
 // Cambiare progetto mentre AI o automazioni scrivono mescolerebbe i file: prima si aspetta.
 function whenFree(go){if(isBusy()||autoRunning()||gitBusy()||pluginBusy()){emit('notice','Attendi la fine dell’operazione in corso (AI, automazione, Git o plugin) prima di cambiare progetto.');return render()}
 if(pending())return confirmBox('La proposta AI non ancora applicata verrà scartata. Continuare?',()=>{discard();go()});go()}
-function load(id){const{name,data}=S.projects[id];delete S.projects[id];S.project={id,name};Object.assign(S,{git:null,runs:[],previewData:{},chat:[],chatRunning:false,debug:null,boards:null,linked:null},data);
+function load(id){const{name,data}=S.projects[id];delete S.projects[id];S.project={id,name};Object.assign(S,{git:null,runs:[],previewData:{},chat:[],chatRunning:false,debug:null,boards:null,linked:null,folders:[]},data);
 resetPreview();for(const k in out)k==='frame'?out.frame=null:out[k]=[];emit('project:switched');render();emit('project:opened',name)}
 function switchTo(id){if(!Object.hasOwn(S.projects,id))return;whenFree(()=>{S.projects[S.project.id]={name:S.project.name,data:pack()};load(id)})}
 // Aggiunge e apre un progetto. Se la memoria del browser è piena non cambia nulla.

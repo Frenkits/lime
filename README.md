@@ -168,7 +168,9 @@ Nella barra laterale, **Architecture Map** analizza i file del progetto e li dis
   - Sul PC si scrive solo con **Ctrl+S**, **Salva tutto** (con l'elenco prima), e quando confermi di eliminare (va nel Cestino) o rinominare.
   - Se un file è cambiato fuori da LIME, ti viene chiesto quale versione tenere. Prima di sovrascrivere, LIME ne tiene una copia nei propri dati (ultime 5 per file).
   - Restano fuori `node_modules`, `.git`, ambienti Python, file non di testo o oltre 2 MB, collegamenti, e i file con chiavi o password (`.env` compreso): non entrano in LIME e nessuna AI li riceve. Limite: 3000 file o 20 MB.
-  - Le modifiche proposte da AI e plugin, una volta applicate, restano in LIME finché non le salvi. La creazione di cartelle vuote non c'è ancora.
+  - **AI e cartella**: il modello che scegli (locale o API), la collaborazione e la Lavagna AI possono proporre file nuovi, modifiche, sottocartelle e cartelle vuote. Vedi l'elenco e il confronto; sul PC non cambia niente finché non premi **Applica e scrivi sul PC**. Lo stesso vale per le proposte dei plugin.
+  - L'AI non può cancellare né rinominare. Un file cambiato fuori, o rimasto escluso, non viene sovrascritto. Una cartella vuota la elimini tu, con conferma.
+  - Con un modello online, i file che l'AI legge vengono mandati a quel servizio.
 - **Cartella di sicurezza** (Chrome ed Edge su computer, menu **App**): LIME ci salva da solo la copia di tutto, poco dopo le modifiche e solo mentre è aperto. Un file al giorno, gli ultimi 10; prima di sostituire la copia di oggi con una più povera la mette da parte. Niente chiavi o token di LIME.
 - **I tuoi dati:** LIME chiede al browser di conservarli e, se non salvi una copia di tutto da 14 giorni, te lo ricorda.
 - **Pubblicazione:** GitHub esegue tutti i test (circa 10 minuti) e pubblica solo se passano.

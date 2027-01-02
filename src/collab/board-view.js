@@ -209,8 +209,8 @@ const extra=[r.dissent.length?'Non tutti sono d’accordo:\n'+r.dissent.map(d=>'
 r.failed.length?'ATTENZIONE: '+r.failed.join(', ')+' NON è stato cambiato, anche se la risposta dice il contrario. L’AI non ha indicato bene cosa modificare: riprova, o dai a “Programma” un modello più capace.':'',r.skipped.length?'Blocchi saltati: '+r.skipped.join(', ')+'.':''].filter(Boolean).join('\n\n');
 me.result={answer:scrub(r.answer),extra:scrub(extra),files:r.files.map(f=>f.name)};
 chat.add({kind:'final',text:r.answer+(extra?'\n\n'+extra:'')});
-if(r.files.length)propose({note:'Modifiche proposte dalla lavagna “'+name+'”. La spiegazione è nella scheda “Collaborazione”.',files:r.files,collab:true,base:Object.fromEntries(r.files.filter(f=>Object.hasOwn(base,f.name)).map(f=>[f.name,base[f.name]]))});
-note('Attività AI','Lavagna conclusa'+(r.files.length?': c’è una proposta da approvare.':'.'))}
+if(r.files.length||r.folders.length)propose({folders:r.folders,note:'Modifiche proposte dalla lavagna “'+name+'”. La spiegazione è nella scheda “Collaborazione”.',files:r.files,collab:true,base:Object.fromEntries(r.files.filter(f=>Object.hasOwn(base,f.name)).map(f=>[f.name,base[f.name]]))});
+note('Attività AI','Lavagna conclusa'+(r.files.length||r.folders.length?': c’è una proposta da approvare.':'.'))}
 catch(e){me.error=e.cancelled||ctl.signal.aborted?'Fermata. Nessun file è stato modificato.':'Non riuscita: '+scrub(e.message)+' Nessun file è stato modificato.';chat.add({kind:'error',text:'Lavagna. '+me.error})}
 for(const s of me.nodes.values())if(s.status==='working'||s.status==='review'||s.status==='waiting')s.status='skipped';
 me.over=true;release();S.chatRunning=false;persist();emit('ai:config');repaint()}

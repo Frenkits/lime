@@ -20,9 +20,10 @@ const parts=name.split('/');if(parts.some(badPart))throw new Error('il nome “'
 let at=root;for(const part of parts){at=path.join(at,part);let info=null;try{info=fs.lstatSync(at)}catch{}
 if(info?.isSymbolicLink())throw new Error('“'+name+'” passa da un collegamento: LIME non lo tocca.')}
 if(!at.startsWith(root.endsWith(path.sep)?root:root+path.sep))throw new Error('nome non valido.');return at}
-function scan(root){const files=[],skipped={};let size=0;
+function scan(root){const files=[],skipped={},empty=[];let size=0;
 const skip=(why,name)=>(skipped[why]??=[]).push(name);
-const walk=(dir,prefix,depth)=>{for(const e of fs.readdirSync(dir,{withFileTypes:true})){const name=prefix+e.name,full=path.join(dir,e.name);
+const walk=(dir,prefix,depth)=>{const entries=fs.readdirSync(dir,{withFileTypes:true});if(prefix&&!entries.length)empty.push(prefix.slice(0,-1));
+for(const e of entries){const name=prefix+e.name,full=path.join(dir,e.name);
 if(e.isSymbolicLink()){skip('collegamenti',name);continue}
 if(e.isDirectory()){if(SKIP.includes(e.name.toLowerCase())||depth>20){skip('cartelle escluse',name);continue}
 try{walk(full,name+'/',depth+1)}catch(err){if(err.tooMuch)throw err;skip('non leggibili',name)}continue}
@@ -32,7 +33,7 @@ try{if(fs.statSync(full).size>ONE){skip('troppo grandi (oltre 2 MB)',name);conti
 const raw=decode(fs.readFileSync(full));if(raw===null){skip('non sono testo',name);continue}
 const text=plain(raw);size+=Buffer.byteLength(text);files.push({name,text})}catch{skip('non leggibili',name);continue}
 if(files.length>MOST||size>HEAVY)throw Object.assign(new Error('la cartella è troppo grande (più di '+MOST+' file o 20 MB): scegline una più piccola.'),{tooMuch:true})}};
-walk(root,'',0);return{files,skipped}}
+walk(root,'',0);return{files,skipped,empty}}
 // Copia di sicurezza fuori dalla tua cartella: le ultime cinque per ogni file.
 function backup(id,name,bytes){const dir=path.join(app.getPath('userData'),'copie',id,hash(name).slice(0,16));fs.mkdirSync(dir,{recursive:true});
 fs.writeFileSync(path.join(dir,'nome.txt'),name);fs.writeFileSync(path.join(dir,new Date().toISOString().replace(/[:.]/g,'-')+'.copia'),bytes);
@@ -55,6 +56,10 @@ if(before===content)return{ok:true};
 if(!force&&(before===null?expected!=null:hash(before)!==expected))return{conflict:true,disk:before};
 if(bytes!==null)backup(id,name,bytes);
 fs.mkdirSync(path.dirname(full),{recursive:true});fs.writeFileSync(full,(raw?.startsWith(BOM)?BOM:'')+content);return{ok:true}});
+handle('folder:mkdir',({id,name}={})=>{const full=inside(rootOf(id),name);
+if(fs.existsSync(full)&&!fs.statSync(full).isDirectory())throw new Error('sul PC esiste già un file “'+name+'”.');fs.mkdirSync(full,{recursive:true});return{ok:true}});
+// Solo cartelle vuote.
+handle('folder:rmdir',({id,name}={})=>{const full=inside(rootOf(id),name);try{fs.rmdirSync(full)}catch(e){if(e.code!=='ENOENT')throw new Error('la cartella “'+name+'” sul PC non è vuota.')}return{ok:true}});
 handle('folder:rename',({id,from,to}={})=>{const root=rootOf(id),a=inside(root,from),b=inside(root,to);
 if(current(a)===null)return{ok:true};
 // Su Windows "a.js" e "A.js" sono lo stesso file: cambiare solo le maiuscole è permesso.
