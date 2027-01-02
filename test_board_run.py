@@ -67,7 +67,7 @@ try:
 
     # --- riepilogo ---
     bar('▶ Avvia');g.wait_for_selector('#dlg >> text=Prima di partire');d=g.inner_text('#dlg')
-    ok('prima di partire dice chi, dove e quali file',d.count('sul tuo PC')==3 and 'ONLINE' in d and 'calc.js' in d and 'al massimo 8' in d and 'token' in d and 'arrivare anche ai servizi online' in d)
+    ok('prima di partire dice chi, dove e quali file',d.count('sul tuo PC')==3 and 'ONLINE' in d and 'calc.js' in d and 'al massimo 9' in d and 'token' in d and 'arrivare anche ai servizi online' in d)
     g.click('#dlg >> text=Annulla');g.wait_for_timeout(300);ok('annullando nessuna chiamata',log==[])
 
     # --- esecuzione completa ---

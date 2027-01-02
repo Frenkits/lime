@@ -65,7 +65,8 @@ const from=nodes.find(n=>n.id===e.from);if(e.type==='check'&&from&&!works(board,
 return{errors,warnings}}
 // Quante volte al massimo lavora ogni blocco.
 function calls(board){const count=new Map(board.nodes.map(n=>[n.id,0])),add=(id,n)=>count.has(id)&&count.set(id,count.get(id)+n);
-for(const n of board.nodes)if(works(board,n))add(n.id,1);
+// Chi può modificare ha una richiesta in più, se la sua modifica non combacia.
+for(const n of board.nodes)if(works(board,n))add(n.id,n.edit?2:1);
 for(const e of board.edges){if(e.type==='check'){add(e.to,e.rounds+1);add(e.from,e.rounds)}if(e.type==='consult'){add(e.to,1);add(e.from,1)}}
 return count}
 // I file che un blocco vede, tra quelli che LIME manderebbe comunque all'AI.

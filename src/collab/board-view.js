@@ -206,7 +206,7 @@ if(root.hidden&&S.project.id===me.project)openBoard();emit('notice','Lavagna AI:
 ctl.signal.addEventListener('abort',()=>{if(me.paused){me.paused=false;me.resume()}me.question?.answer('stop')});
 try{const r=await runBoard({board:b,base,seenBy:n=>Object.fromEntries(visible(n,seen,active).map(f=>[f,base[f]])),isLocal:n=>info(n.m)?.local,call,on:onEvent,control});
 const extra=[r.dissent.length?'Non tutti sono d’accordo:\n'+r.dissent.map(d=>'- '+d.who+': '+d.why).join('\n'):'',r.conflicts.length?'Versioni diverse e non unite, quindi non proposte: '+r.conflicts.join(', ')+'.':'',
-r.failed.length?'Modifiche non applicabili, quindi non proposte: '+r.failed.join(', ')+'.':'',r.skipped.length?'Blocchi saltati: '+r.skipped.join(', ')+'.':''].filter(Boolean).join('\n\n');
+r.failed.length?'ATTENZIONE: '+r.failed.join(', ')+' NON è stato cambiato, anche se la risposta dice il contrario. L’AI non ha indicato bene cosa modificare: riprova, o dai a “Programma” un modello più capace.':'',r.skipped.length?'Blocchi saltati: '+r.skipped.join(', ')+'.':''].filter(Boolean).join('\n\n');
 me.result={answer:scrub(r.answer),extra:scrub(extra),files:r.files.map(f=>f.name)};
 chat.add({kind:'final',text:r.answer+(extra?'\n\n'+extra:'')});
 if(r.files.length)propose({note:'Modifiche proposte dalla lavagna “'+name+'”. La spiegazione è nella scheda “Collaborazione”.',files:r.files,collab:true,base:Object.fromEntries(r.files.filter(f=>Object.hasOwn(base,f.name)).map(f=>[f.name,base[f.name]]))});
@@ -220,7 +220,7 @@ if(n){const state=r.nodes.get(n.id);if(state){const m=info(n.m);return[el('b',RO
 ...(state.log.length?state.log.flatMap((x,i)=>[el('b',x.phase),text('Ha ricevuto',x.received,n.id+'i'+i),x.error?el('small',x.error,null,'del'):el('pre',x.reply||'in attesa della risposta…',null,'bd-text')]):[el('small',works(board(),n)||state.status!=='done'?'Non ha ancora ricevuto niente.':'Non è stato necessario chiamarlo.')])]}}
 const title_=!r.over?(r.question?'In attesa di te':r.paused?'In pausa (le chiamate già partite finiscono)':r.finish?'Sto concludendo…':'Le AI stanno lavorando'):r.error?'Esecuzione interrotta':'Esecuzione finita';
 return[el('b',title_),...q,...(r.error?[el('small',r.error,null,'del')]:[]),
-...(r.result?[el('b','Risposta'),el('pre',r.result.answer,null,'bd-text'),...(r.result.extra?[el('pre',r.result.extra,null,'bd-text del')]:[]),
+...(r.result?[...(r.result.extra?[el('pre',r.result.extra,null,'bd-text del')]:[]),el('b','Risposta'),el('pre',r.result.answer,null,'bd-text'),
 ...(r.result.files.length?[el('small','File da approvare: '+r.result.files.join(', ')),...(pending()?.collab?[el('button','Vedi le modifiche e approva',()=>{hide();chat.show()},'p')]:[])]:[el('small','Nessuna modifica ai file.')])]:[]),
 ...(r.over?[el('button','Chiudi l’esecuzione e modifica lo schema',()=>{run=null;draw()})]:[say]),
 ...r.info.map(t=>el('small',t)),el('small','Clicca un blocco per leggere cosa ha ricevuto e cosa ha risposto.')]}

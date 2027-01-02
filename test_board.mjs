@@ -7,7 +7,7 @@ const ready=name=>{const b=B.fromTemplate(name,['a|uno','b|due']);b.request='fai
 for(const name of Object.keys(B.TEMPLATES))ok('schema pronto senza errori: '+name,!text(ready(name)));
 const b=ready('Ragiona → Programma → Controlla → Risponde'),[r,c,k,a]=b.nodes;
 ok('ordine di lavoro',B.order(b).map(s=>s.map(n=>n.role).join('+')).join('>')==='reason>code>check>answer');
-const n=B.calls(b);ok('chiamate con 2 giri di controllo',n.get(r.id)===1&&n.get(c.id)===3&&n.get(k.id)===3&&n.get(a.id)===1);
+const n=B.calls(b);ok('chiamate con 2 giri di controllo',n.get(r.id)===1&&n.get(c.id)===4&&n.get(k.id)===3&&n.get(a.id)===1);
 ok('due proposte lavorano insieme',B.order(ready('Due proposte e un giudice'))[0].length===2);
 ok('senza richiesta non parte',/Richiesta è vuota/.test(text({...b,request:' '})));
 ok('manca chi inizia',/Manca chi inizia/.test(text({...b,edges:b.edges.filter(e=>e.from!=='start')})));

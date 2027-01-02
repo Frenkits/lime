@@ -17,7 +17,7 @@ for(const[name,c]of w.changes){const old=out.changes.get(name);if(!old||c.past.h
 return out}
 // base: i file del progetto; seenBy(nodo): quelli che quel blocco può leggere.
 async function runBoard({board,base,seenBy,isLocal,call,on=()=>{},control={}}){
-const request=board.request,byId=new Map(board.nodes.map(n=>[n.id,n])),flow=flowOf(board),done=new Map(),dissent=[],skipped=new Set(),failed=new Set(),userNotes=[];
+const request=board.request,byId=new Map(board.nodes.map(n=>[n.id,n])),flow=flowOf(board),done=new Map(),dissent=[],skipped=new Set(),failed=new Set(),repaired=new Set(),userNotes=[];
 const stopped=()=>{if(control.aborted?.())throw Object.assign(new Error('esecuzione fermata.'),{cancelled:true})};
 const takeNotes=()=>userNotes.push(...control.takeNotes?.()||[]);
 const status=(n,s)=>on({type:'status',node:n,status:s});
@@ -38,28 +38,37 @@ const system=(n,kind,extra='')=>'Sei il blocco “'+n.name+'” di una squadra d
 const showWork=(w,n)=>{const seen=seenBy(n),files=[...w.changes].map(([name,c])=>Object.hasOwn(seen,name)||!Object.hasOwn(base,name)?'FILE CAMBIATO '+name+':\n'+c.content:'FILE CAMBIATO '+name+' (non puoi leggerlo)');
 return cut([...w.notes.map(x=>'### '+x.who+'\n'+x.text),...files,...(w.conflicts.size?['ATTENZIONE: versioni diverse non ancora unite per '+[...w.conflicts].join(', ')]:[])].join('\n'),24000)};
 const context=(n,input)=>{takeNotes();return'Richiesta dell’utente: '+request+(userNotes.length?'\nMessaggi dell’utente durante il lavoro:\n'+userNotes.join('\n'):'')+
+(failed.size?'\nATTENZIONE: le modifiche a '+[...failed].join(', ')+' NON sono state applicate: non dire che sono fatte.':'')+
 '\nProgetto (JSON nome:contenuto): '+JSON.stringify(seenBy(n))+(input.notes.length||input.changes.size?'\nLavoro che ricevi:\n'+showWork(input,n):'')};
 // Applica ciò che il blocco propone sopra il lavoro ricevuto, se ne ha il permesso.
 function apply(n,input,r){const out={notes:[...input.notes],changes:new Map(input.changes),conflicts:new Set(input.conflicts)};
-const files=list(r?.files).filter(f=>str(f.name)&&f.name!=='__proto__'&&typeof f.content==='string'),edits=list(r?.edits).filter(e=>str(e.name));
+// I modelli piccoli scrivono spesso "./main.js": è lo stesso file, non uno nuovo.
+const named=x=>{const name=str(x.name);return Object.hasOwn(base,name)?x:{...x,name:name.replace(/^(\.?\/)+/,'')}};
+const files=list(r?.files).map(named).filter(f=>f.name&&f.name!=='__proto__'&&typeof f.content==='string');let edits=list(r?.edits).map(named).filter(e=>e.name);
+out.missed=[];
 if(!files.length&&!edits.length)return out;
 if(!n.edit){on({type:'info',text:'“'+n.name+'” ha proposto modifiche ma non ne ha il permesso: le ignoro.'});return out}
 const view={...seenBy(n)};for(const[name,c]of input.changes)if(Object.hasOwn(view,name)||!Object.hasOwn(base,name))view[name]=c.content;
 const allowed=name=>Object.hasOwn(view,name)||!Object.hasOwn(base,name)&&!input.changes.has(name);
+// In un file vuoto non c'è niente da trovare: ciò che si vuole mettere è tutto il file.
+const filled=edits.filter(e=>Object.hasOwn(view,e.name)&&!view[e.name].trim()&&!str(e.find).trim()&&str(e.replace));
+for(const e of filled)files.push({name:e.name,content:e.replace});edits=edits.filter(e=>!filled.includes(e));
 const rewritten=files.filter(f=>allowed(f.name)),applied=applyEdits(view,edits.filter(e=>!rewritten.some(f=>f.name===e.name)));
-for(const name of[...files.filter(f=>!allowed(f.name)).map(f=>f.name),...applied.failed]){failed.add(name);on({type:'info',text:'“'+n.name+'”: la modifica a '+name+' non è applicabile.'})}
+for(const name of[...files.filter(f=>!allowed(f.name)).map(f=>f.name),...applied.failed]){failed.add(name);const readable=Object.hasOwn(view,name);if(readable)out.missed.push(name);
+on({type:'info',text:'“'+n.name+'”: la modifica a '+name+' non è applicabile ('+(readable?'il testo da sostituire non si trova nel file':'questo blocco non può leggere il file, o il file non esiste')+').'})}
 for(const f of[...rewritten,...applied.changed]){const old=out.changes.get(f.name);out.changes.set(f.name,{content:f.content,past:new Set([...(old?.past||[]),...(old?[old.content]:[]),...(Object.hasOwn(base,f.name)?[base[f.name]]:[])])});
 failed.delete(f.name);out.conflicts.delete(f.name)}
 return out}
 // Il lavoro di un blocco, con le domande che può fare ai consulenti.
 async function produce(n,input,previous,objections,first){
 const helpers=first&&!control.finishNow?.()?board.edges.filter(e=>e.type==='consult'&&e.from===n.id).map(e=>byId.get(e.to)):[];
-const asked=[],answers=[];
+const asked=[],answers=[];let missed=[];
 for(;;){const free=helpers.filter(h=>!asked.includes(h));
 const format='Il tuo compito: '+TASK[n.role]+'. Formato: {"note":"risposta e ragionamento, breve"'+(n.edit?CHANGES:'}. Non proporre modifiche ai file.')+(free.length?'\nSe ti serve un parere, rispondi invece solo con {"ask":{"to":"nome","question":""}}. Puoi chiedere a: '+free.map(h=>'“'+h.name+'” ('+ROLES[h.role].label+')').join(', ')+'.':'');
 const prompt=context(n,input)+(answers.length?'\nPareri che hai chiesto:\n'+answers.join('\n'):'')+
-(previous?'\nIl tuo lavoro di prima:\n'+showWork(previous,n)+'\nObiezioni di chi ti controlla (correggi e rimanda il lavoro completo):\n'+objections.join('\n'):'');
-const a=await ask(n,previous?'Correzione':'Lavoro',system(n,format),prompt);if(!a)return null;
+(previous?'\nIl tuo lavoro di prima:\n'+showWork(previous,n)+'\nObiezioni di chi ti controlla (correggi e rimanda il lavoro completo):\n'+objections.join('\n'):'')+
+(missed.length?'\nLe tue modifiche a '+missed.join(', ')+' NON sono state applicate: il testo in "find" non si trova nel file. Rispondi di nuovo mettendo in "files" il file COMPLETO aggiornato, e lascia "edits" vuoto.':'');
+const a=await ask(n,missed.length?'Secondo tentativo':previous?'Correzione':'Lavoro',system(n,format),prompt);if(!a)return null;
 const wanted=a.r?.ask&&free.find(h=>h.name===str(a.r.ask.to));
 if(wanted&&str(a.r.ask.question)){asked.push(wanted);const question=cut(a.r.ask.question,2000);status(wanted,'working');
 const reply=await ask(wanted,'Parere per '+n.name,system(wanted,'Un altro blocco ti chiede un parere. Formato: {"note":"la tua risposta, breve"}'),context(wanted,blank())+'\nDomanda di “'+n.name+'”: '+question);
@@ -67,6 +76,9 @@ status(wanted,reply?'done':'skipped');answers.push('Domanda a '+wanted.name+': '
 if(!a.r)on({type:'info',text:'“'+n.name+'” non ha rispettato il formato: uso il suo testo, senza modifiche ai file.'});
 // Nella correzione si parte dal proprio lavoro di prima.
 const out=apply(n,previous||input,a.r),note=a.r?str(a.r.note):a.text;
+// Una sola richiesta in più per blocco: il file intero al posto della modifica che non combacia.
+if(out.missed?.length&&!repaired.has(n.id)&&!control.finishNow?.()){repaired.add(n.id);missed=out.missed;continue}
+delete out.missed;
 out.notes=[...input.notes,{id:n.id,who:n.name,text:cut(note,8000)}];out.own=note;return out}}
 async function review(checker,author,work,input){status(checker,'working');
 const a=await ask(checker,'Controllo di '+author.name,system(checker,'Controlli il lavoro di “'+author.name+'”. Obietta solo per problemi seri. Formato: {"ok":true oppure false,"objections":"cosa va corretto"}'),context(checker,blank())+'\nLavoro da controllare:\n'+showWork(work,checker));
