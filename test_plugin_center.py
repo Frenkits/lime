@@ -31,7 +31,9 @@ try:
     for name in ['Conta righe','Trova i TODO','Statistiche dei file','Indice delle funzioni','Documentazione con AI']:
         card(name).locator('button:text-is("Installa")').click();press('Installa plugin')
     ok('installati dal catalogo',len(S()['plugins'])==5 and card('Conta righe').locator('text=Installato ✓').is_disabled())
-    ok('nessuna richiesta di rete dal catalogo',not net or print(net))
+    # L'editor può caricare in ritardo i propri file (per esempio le icone): quelli di LIME non contano.
+    outside=[u for u in net if not u.startswith(('http://localhost:8798/','data:','blob:'))]
+    ok('il catalogo non va in internet',not outside or print(outside))
     ok('documentazione AI: la chiede ogni volta',S()['plugins']['p-documentazione-con-ai']['rules']['ai']=='ask')
     area('Installati');ok('stato',card('Conta righe').locator('.pc-badge').inner_text()=='Attivo')
     card('Conta righe').locator('text=Disattiva').click();g.select_option('#pcenter select[aria-label=Stato]','Disattivato');ok('filtro per stato',g.locator('#pcenter .pc-card').count()==1)
