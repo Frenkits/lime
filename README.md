@@ -245,17 +245,24 @@ I plugin aggiungono comandi a LIME. Si gestiscono dalla scheda **Plugin**; i com
 ### Plugin Center
 **Plugin → Apri Plugin Center** (o **Comandi → Plugin Center**).
 
-- **Esplora**: il catalogo incluso nell'app (7 plugin), con ricerca, categorie, ordinamento e scheda di dettaglio. Non scarica niente da internet; recensioni e negozio online non ci sono.
+- **Esplora**: il catalogo incluso nell'app (9 plugin), con ricerca, categorie, ordinamento e scheda di dettaglio. Non scarica niente da internet; recensioni e negozio online non ci sono.
 - **Installati**: stato (attivo, disattivato, in esecuzione, con errori, mancano dipendenze), filtri, attiva, disattiva, ferma, riavvia, rimuovi e pagina di dettaglio con permessi, versioni, tempi, errori, attività e configurazione.
 - **Permessi**: tutti i plugin in una tabella, con **Revoca tutti**.
 - **Attività**: problemi, tempi, registro e **rapporto diagnostico** senza codice, dati, chiavi o token. La memoria del singolo plugin non si può misurare.
-- **Developer Studio**: per ora nuovo plugin, importazione ed elenco delle funzioni.
+- **Developer Studio**: crea e prova i tuoi plugin (vedi sotto).
 - **Impostazioni**: permessi di partenza, tempo massimo, pulizia del registro e dei dati dei plugin rimossi.
 
 Nell'intestazione un plugin può indicare anche `category`, `icon` e `requires` (altri plugin necessari, per esempio `["Conta righe>=1.0.0"]`): se mancano, non parte.
 
 - **Esempi**: Conta righe, Ordina righe, Spiega con AI.
 - **Nuovo plugin**: crea un file di partenza nel progetto. Modificalo e premi **Installa il file attivo**.
+
+### Developer Studio
+- **Modelli**: saluto, vuoto, lettura dei file, proposta di modifica, uso dell'AI. Il file nasce nel progetto e si scrive nell'editor di LIME.
+- **Intestazione**: nome, versione, autore, comandi, permessi e motivi si compilano da campi.
+- **Controlla**: errori dell'intestazione e analisi di sicurezza. **Anteprima dell'installazione** mostra la finestra che vedrà chi lo installa.
+- **Prova**: il comando gira su una copia dei file, con un'AI finta e dati vuoti. Vedi messaggi, errori, permessi usati, tempo e le modifiche che proporrebbe; nel progetto non cambia niente. Non c'è l'esecuzione passo passo. Una prova riuscita non dice che il plugin si comporta bene con un'AI vera o con altri file.
+- **Esporta pacchetto** (anche firmato), **documentazione** delle funzioni e definizioni `.d.ts` da scaricare.
 - **Importa un file .js o .limeplugin**: prima di installare vedi versione, analisi di sicurezza, permessi richiesti e codice.
 - **Analisi di sicurezza**: cerca tentativi di usare internet, di eseguire codice creato al momento o di uscire dal recinto, chiavi scritte nel codice e parti rese illeggibili, e segnala i permessi delicati. Se trova un problema serve una conferma in più. Legge il testo senza eseguirlo: può sbagliare, e superarla **non** vuol dire che il plugin è sicuro.
 - **Pacchetto `.limeplugin`**: dalla pagina del plugin, **Esporta pacchetto**. Contiene l'impronta SHA-256 del codice; se vuoi, la firma con la tua chiave. Un pacchetto alterato o con firma sbagliata non si installa. Un plugin firmato si aggiorna solo con la stessa firma. La firma dice quale chiave ha firmato, non chi è la persona; la chiave privata resta su questo computer (se cancelli i dati di LIME la perdi).

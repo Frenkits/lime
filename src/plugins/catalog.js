@@ -40,6 +40,27 @@ const DOCS=head({name:'Documentazione con AI',description:'Chiede al modello la 
   await lime.files.write(file.name + '.md', testo);
 });
 `;
+const TESTS=head({name:'Genera test con AI',description:'Chiede al modello dei test per il file attivo e li propone in un file a parte.',category:'Intelligenza artificiale',icon:'AI',permissions:['files:read','files:write','ai'],commands:['Genera test del file attivo'],reasons:{'files:read':'per leggere il file attivo','files:write':'per proporre il file dei test','ai':'il file attivo viene mandato al modello scelto'}})+String.raw`lime.command('Genera test del file attivo', async () => {
+  const file = await lime.editor.active();
+  if (!file) return lime.ui.notify('Apri prima un file.');
+  const testo = await lime.ai.ask('Scrivi dei test per questo file, ' + file.name + '. Rispondi solo con il codice, senza spiegazioni:\n' + file.text);
+  const punto = file.name.lastIndexOf('.');
+  const nome = punto > 0 ? file.name.slice(0, punto) + '.test' + file.name.slice(punto) : file.name + '.test';
+  await lime.files.write(nome, testo.replace(/^\s*\x60{3}\w*\n|\n\x60{3}\s*$/g, ''));
+});
+`;
+const TRANSLATE=head({name:'Traduci il codice con AI',description:'Riscrive il file attivo in un altro linguaggio e lo propone come file nuovo.',category:'Intelligenza artificiale',icon:'AI',permissions:['files:read','files:write','ai'],commands:['Traduci il file attivo'],reasons:{'files:read':'per leggere il file attivo','files:write':'per proporre il file tradotto','ai':'il file attivo viene mandato al modello scelto'}})+String.raw`lime.command('Traduci il file attivo', async () => {
+  const file = await lime.editor.active();
+  if (!file) return lime.ui.notify('Apri prima un file.');
+  const lingua = await lime.ui.ask('In quale linguaggio? (per esempio: python, typescript)');
+  if (!lingua) return;
+  const testo = await lime.ai.ask('Traduci questo file in ' + lingua + '. Rispondi solo con il codice:\n' + file.text);
+  const estensioni = { python: 'py', typescript: 'ts', javascript: 'js', java: 'java', go: 'go', rust: 'rs' };
+  const punto = file.name.lastIndexOf('.');
+  const nome = (punto > 0 ? file.name.slice(0, punto) : file.name) + '.' + (estensioni[lingua.trim().toLowerCase()] || 'txt');
+  await lime.files.write(nome === file.name ? 'tradotto-' + nome : nome, testo.replace(/^\s*\x60{3}\w*\n|\n\x60{3}\s*$/g, ''));
+});
+`;
 const CATALOG=[{code:EXAMPLES['Conta righe'],category:'Produttività',icon:'#'},{code:EXAMPLES['Ordina righe'],category:'Produttività',icon:'↕'},{code:EXAMPLES['Spiega con AI'],category:'Intelligenza artificiale',icon:'AI'},
-{code:TODO},{code:STATS},{code:INDEX},{code:DOCS}].map(x=>({...x,date:DATE}));
+{code:TODO},{code:STATS},{code:INDEX},{code:DOCS},{code:TESTS},{code:TRANSLATE}].map(x=>({...x,date:DATE}));
 export {CATALOG};

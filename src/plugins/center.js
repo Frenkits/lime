@@ -9,6 +9,7 @@ import {install,remove,run,stop,restart,isRunning,reportNodes} from './host.js';
 import {scan} from './scanner.js';
 import {build as pack,myFingerprint} from './package.js';
 import * as registry from './registry.js';
+import {studioPage} from './studio.js';
 import {PERMISSIONS,RULES,CATEGORIES,parse} from './manifest.js';
 import {CATALOG} from './catalog.js';
 import {STARTER} from './examples.js';
@@ -112,9 +113,7 @@ for(const[,x]of all){const s=x.stats,tr=el('tr','');tr.append(...[x.name,s?.runs
 return[box('pc-actions',el('button','Esporta rapporto diagnostico',()=>download('lime-diagnostica-plugin.json',JSON.stringify(report(),null,1)),'p')),line('small','Il rapporto non contiene codice, dati, chiavi o token. La memoria usata da un singolo plugin non si può misurare.'),
 line('b','Problemi'),...(problems.length?problems.map(p=>line('span','• '+p)):[line('small','Nessun problema rilevato.')]),line('b','Tempi'),all.length?box('pc-scroll',table):line('small','Nessun plugin installato.'),
 line('b','Attività recenti'),el('pre',events.map(l=>when(l.t)+'  '+l.name+': '+l.text).join('\n')||'Ancora niente.',null,'bd-text')]}
-function studio(){return[line('small','Per ora puoi creare un plugin da un modello, scriverlo nell’editor e installarlo dalla scheda Plugin con “Installa il file attivo”. L’ambiente di sviluppo completo (modelli, prova, validazione, esportazione, documentazione) arriva con il blocco D.'),
-box('pc-actions',el('button','Nuovo plugin',create,'p')),line('b','Installa da un file'),importer(),line('b','Funzioni disponibili ai plugin'),
-el('pre','lime.command(nome, funzione)\nlime.files.list() / read(nome) / write(nome, testo)\nlime.editor.active()\nlime.ui.log(testo) / notify(testo) / ask(domanda)\nlime.ai.ask(testo)\nlime.storage.get(chiave) / set(chiave, valore)',null,'bd-text')]}
+const studio=()=>studioPage({redraw:draw,leave:closeCenter,importer});
 function mine(){const s=line('small','…');myFingerprint().then(f=>s.textContent=f?'Impronta: '+f.slice(0,16)+'. Sta solo in questo computer: se cancelli i dati di LIME la perdi.':'Non ancora creata: nasce la prima volta che esporti un pacchetto firmato.').catch(()=>s.textContent='Non disponibile.');return s}
 function settings(){const trash=Object.keys(S.pluginTrash||{}).length;
 return[line('b','Scelta di partenza per i nuovi plugin'),line('small','La puoi sempre cambiare quando installi.'),

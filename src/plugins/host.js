@@ -60,26 +60,29 @@ modal(el('small','Domanda del plugin “'+job.plugin.name+'”. Non scrivere pas
 const consent=(job,p)=>turn(job)(done=>modal(el('p','Il plugin “'+job.plugin.name+'” vuole '+short(p)+'.'),
 el('small',job.plugin.reasons?.[p]?'Motivo dichiarato: '+job.plugin.reasons[p]:'Il plugin non ha dichiarato il motivo.'),el('small','Comando: '+job.command),
 row(el('button','Nega',close),el('button','Consenti per questo comando',()=>done(true),'p'))));
-async function allowed(job,p){const{plugin}=job;if(!plugin.permissions.includes(p))throw new Error('permesso mancante: '+p);
+async function allowed(job,p){const{plugin}=job;if(!plugin.permissions.includes(p))throw new Error('permesso mancante: '+p);job.test?.used.add(p);
 const rule=registry.ruleOf(plugin,p);if(rule==='allow')return;
 const yes=rule==='ask'&&await(job.asked[p]??=consent(job,p));
 if(!yes){if(!job.refused.has(p)){job.refused.add(p);registry.log(plugin,'negato: '+short(p))}throw new Error('permesso negato: '+short(p))}}
 // Il plugin vede le proprie modifiche non ancora approvate; i file veri non cambiano.
-async function perform(job,op,a){const{plugin}=job,has=n=>typeof n==='string'&&(job.changes.has(n)||Object.hasOwn(S.files,n)),text=n=>job.changes.get(n)??S.files[n];
+// Nella prova al posto del progetto c'è una copia.
+async function perform(job,op,a){const{plugin}=job,base=job.test?job.test.files:S.files,has=n=>typeof n==='string'&&(job.changes.has(n)||Object.hasOwn(base,n)),text=n=>job.changes.get(n)??base[n];
 if(Object.hasOwn(NEEDS,op))await allowed(job,NEEDS[op]);if(job.over)throw new Error('fermato.');
-if(op==='files.list')return[...new Set([...Object.keys(S.files),...job.changes.keys()])].sort();
+if(op==='files.list')return[...new Set([...Object.keys(base),...job.changes.keys()])].sort();
 if(op==='files.read'){if(!has(a[0]))throw new Error('file non trovato: '+a[0]);return text(a[0])}
 if(op==='editor.active')return has(S.active)?{name:S.active,text:text(S.active)}:null;
 if(op==='files.write'){const[n,t]=a;if(typeof n!=='string'||!n.trim()||n.length>120||n==='__proto__'||typeof t!=='string'||t.length>2e6)throw new Error('nome o contenuto non valido.');
-if(pending()||isBusy())throw new Error('c’è già una richiesta o una proposta in attesa in Attività AI: applicala o scartala, poi riprova.');
+if(!job.test&&(pending()||isBusy()))throw new Error('c’è già una richiesta o una proposta in attesa in Attività AI: applicala o scartala, poi riprova.');
 job.changes.set(n,t);return true}
+if(job.test&&(op==='ui.log'||op==='ui.notify')){job.test.messages.push((op==='ui.notify'?'avviso: ':'')+String(a[0]).slice(0,5000));return true}
+if(job.test&&op==='ai.ask'){job.test.messages.push('(AI finta: riceverebbe '+String(a[0]).length+' caratteri)');return'[risposta finta dell’AI]'}
 if(op==='ui.log'){note('Console',plugin.name+': '+String(a[0]).slice(0,5000));return true}
 if(op==='ui.notify'){emit('notice',plugin.name+': '+String(a[0]).slice(0,500));return true}
 if(op==='ui.ask')return ask(job,String(a[0]));
 if(op==='ai.ask'){if(++job.ai>5)throw new Error('massimo 5 richieste AI per comando.');const to=route('simple');note('Console',plugin.name+' usa l’AI: '+to.model);
 const r=await complete(to.id,to.model,{system:'Sei LIME AI. Rispondi in italiano, in modo breve.',prompt:String(a[0]).slice(0,100000),timeout:300,signal:job.abort.signal,onText:()=>{},onThink:()=>{}});return r.text}
 if(op==='storage.get')return Object.hasOwn(plugin.data,a[0])?plugin.data[a[0]]:null;
-if(op==='storage.set'){const next={...plugin.data,[String(a[0])]:a[1]};if(JSON.stringify(next).length>50000)throw new Error('il plugin ha finito lo spazio (50 KB).');plugin.data=next;persist();return true}
+if(op==='storage.set'){const next={...plugin.data,[String(a[0])]:a[1]};if(JSON.stringify(next).length>50000)throw new Error('il plugin ha finito lo spazio (50 KB).');plugin.data=next;if(!job.test)persist();return true}
 throw new Error('funzione sconosciuta: '+op)}
 // Le modifiche diventano una proposta con il confronto, come quelle dell'AI.
 function offer(job){const{plugin}=job,files=[...job.changes].filter(([n,t])=>S.files[n]!==t).map(([name,content])=>({name,content}));if(!files.length)return;
@@ -92,10 +95,17 @@ function run(id,command){const plugin=S.plugins[id];if(!plugin?.enabled||!plugin
 if(running.has(id)){emit('notice',plugin.name+' è già in esecuzione.');return Promise.resolve(false)}
 const lacking=registry.missing(plugin);if(lacking.length){const why='mancano i plugin richiesti: '+lacking.join(', ');emit('notice',plugin.name+': '+why);ui.tab='Console';bottom();note('Console',plugin.name+': '+why);registry.log(plugin,'“'+command+'” non avviato: '+why);return Promise.resolve(false)}
 ui.tab='Console';bottom();
-return new Promise(done=>{const frame=el('iframe','');frame.sandbox='allow-scripts';frame.hidden=true;frame.className='plugin-box';frame.title='Plugin '+plugin.name;frame.srcdoc=PAGE;
-const job={plugin,command,changes:new Map(),asked:{},refused:new Set(),ai:0,pending:0,abort:new AbortController(),born:performance.now(),work:0,since:null,start:0};let timer;
+return launch(id,plugin,command)}
+// Prova di un plugin non installato: copia dei file, AI finta, dati vuoti. Nel progetto non cambia niente.
+function tryOut(code,command){const m=parse(code);if(!m.commands.includes(command))return Promise.resolve(null);
+if(running.has('test')){emit('notice','C’è già una prova in corso.');return Promise.resolve(null)}
+return launch('test',{...m,code,data:{},rules:{}},command,{files:{...S.files},messages:[],used:new Set()})}
+function launch(id,plugin,command,test){return new Promise(done=>{const frame=el('iframe','');frame.sandbox='allow-scripts';frame.hidden=true;frame.className='plugin-box';frame.title='Plugin '+plugin.name;frame.srcdoc=PAGE;
+const job={plugin,command,test,changes:new Map(),asked:{},refused:new Set(),ai:0,pending:0,abort:new AbortController(),born:performance.now(),work:0,since:null,start:0};let timer;
 const end=error=>{if(job.over)return;job.over=true;if(job.dialog)close();clearTimeout(timer);removeEventListener('message',hear);frame.remove();job.abort.abort();running.delete(id);
-if(job.since!==null)job.work+=performance.now()-job.since;registry.measured(plugin,{ms:Math.round(job.work),start:Math.round(job.start),error});
+if(job.since!==null)job.work+=performance.now()-job.since;
+if(test){emit('plugins:changed');return done({ok:!error,error:error||'',ms:Math.round(job.work),messages:test.messages,used:[...test.used],files:error?[]:[...job.changes].filter(([n,t])=>test.files[n]!==t).map(([name,after])=>({name,before:test.files[name]??'',after}))})}
+registry.measured(plugin,{ms:Math.round(job.work),start:Math.round(job.start),error});
 registry.log(plugin,'“'+command+'”: '+(error?'non riuscito ('+error+')':'eseguito'));
 if(error){note('Console','Plugin '+plugin.name+': '+error);if(job.changes.size)note('Console',plugin.name+': le modifiche non finite sono state scartate.')}else offer(job);side();emit('plugins:changed');done(!error)};
 // Il tempo scorre solo mentre lavora il plugin, non mentre aspetta te o l'AI.
@@ -114,4 +124,4 @@ const stop=id=>running.get(id)?.stop();
 const restart=id=>{const job=running.get(id);if(!job)return;job.stop();return run(id,job.command)};
 const isRunning=id=>running.has(id);
 const setLimit=ms=>limit=ms;
-export {reportNodes,PERMISSIONS,RULES,parse,install,remove,run,stop,restart,isRunning,pluginBusy,setLimit};
+export {tryOut,reportNodes,PERMISSIONS,RULES,parse,install,remove,run,stop,restart,isRunning,pluginBusy,setLimit};
