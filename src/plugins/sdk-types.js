@@ -4,4 +4,8 @@ files:{list():Promise<string[]>;read(nome:string):Promise<string>;write(nome:str
 editor:{active():Promise<{name:string,text:string}|null>};
 ui:{log(messaggio:string):Promise<boolean>;notify(messaggio:string):Promise<boolean>;ask(domanda:string):Promise<string|null>};
 ai:{ask(richiesta:string):Promise<string>};
-storage:{get(chiave:string):Promise<any>;set(chiave:string,valore:any):Promise<boolean>}};`;
+storage:{get(chiave:string):Promise<any>;set(chiave:string,valore:any):Promise<boolean>};
+terminal:{propose(comando:string):Promise<boolean>};
+clipboard:{write(testo:string):Promise<boolean>};
+env:{info():Promise<{project:string,os:string,lime:string,app:boolean}>};
+git:{status():Promise<{branch:string,changes:{name:string,state:string}[]}|null>;log():Promise<{id:string,message:string,author:string,date:string}[]|null>}};`;

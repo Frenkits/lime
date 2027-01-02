@@ -1,4 +1,4 @@
-// La scheda "Locale": il Terminale Locale dell'app desktop. Niente qui è collegato ad AI, plugin o automazioni.
+// La scheda "Locale": il Terminale Locale dell'app desktop. Niente qui è collegato ad AI o automazioni. Un plugin può solo proporre un comando, confermato da una finestra di sistema.
 import {ui} from '../core/state.js';
 import {$,el,row} from '../ui/components.js';
 import {on,bottom} from '../core/event-bus.js';
@@ -24,6 +24,11 @@ if(command==='clear'||command==='cls'){t.text='';return draw()}
 message='';try{const r=await api().run(n,command);if(r.cwd)t.cwd=r.cwd;
 if(r.cancelled)write(n,'> '+command+'\nAnnullato: non è stato eseguito niente.\n');else write(n,'> '+command+'\n'+(r.id?'':'Cartella: '+r.cwd+'\n'))}
 catch(e){write(n,'> '+command+'\n'+errorText(e)+'\n')}await refresh()}
+// Un plugin propone: la conferma la chiede il sistema, e l'uscita resta qui (il plugin non la vede).
+async function proposeLocal(name,command){if(!api())throw new Error('il Terminale Locale esiste solo nell’app desktop di LIME.');
+info=await api().status();if(!info.enabled)throw new Error('il Terminale Locale è spento: accendilo dalla scheda Locale e riprova.');
+let r;try{r=await api().propose(name,command)}catch(e){throw new Error(errorText(e))}
+if(r.cancelled)return false;tab(r.tab).cwd=r.cwd;write(r.tab,'> '+command+'   (proposto dal plugin “'+name+'”)\n');active=r.tab;ui.tab='Locale';bottom();await refresh();return true}
 function input(){const t=tab(active),p=busy(active),i=el('input','');i.className='loc-in';i.value=t.draft;i.autocomplete='off';i.spellcheck=false;
 i.ariaLabel='Comando del terminale locale';i.placeholder=p?'Il programma è in esecuzione: scrivi la risposta e premi Invio':'Comando, es. npm install (Invio)';
 i.oninput=()=>t.draft=i.value;
@@ -63,4 +68,4 @@ function onEvent(e){if(e.type==='out')return write(e.tab,e.data);
 if(e.type==='exit'){write(e.tab,(e.missing?'“'+e.missing+'” non è installato o non è nel PATH di questo computer.\n':'')+(e.error?'Non avviato: '+e.error+'\n':'[finito, codice '+(e.code??'—')+']\n'));refresh()}}
 function startLocal(){api()?.listen(onEvent);
 on('panel:extra',o=>{size();if(ui.tab!=='Locale')return;box??=el('div','',null,'loc');o.append(box);box.replaceChildren(...panel());if(api())refresh()})}
-export {startLocal};
+export {startLocal,proposeLocal};

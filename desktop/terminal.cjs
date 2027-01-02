@@ -64,6 +64,17 @@ const key=cwd+'\n'+command;
 if(![...allowed.values()].some(a=>a.cwd+'\n'+a.command===key)){const r=await ask({type:'question',message:'Eseguire questo comando sul tuo computer?',detail:command+'\n\nCartella: '+cwd,buttons:['Annulla','Esegui una volta','Consenti per questa sessione']});
 if(r!==1&&r!==2)return{cancelled:true,cwd};if(!enabled)return{cancelled:true,cwd};if(r===2)allowed.set(++seq,{command,cwd})}
 return{id:launch(tab,command,cwd),cwd}});
+// Comando proposto da un plugin: conferma ogni volta, anche se lo stesso comando era consentito per la sessione.
+handle('terminal:propose',async({plugin,command}={})=>{if(!enabled||!root)throw new Error('il Terminale Locale è spento.');
+if(typeof plugin!=='string'||typeof command!=='string')throw new Error('richiesta non valida.');
+command=command.trim();if(!command||command.length>300||HIDDEN.test(command))throw new Error('comando non valido: una riga, massimo 300 caratteri, senza caratteri invisibili.');
+if(/^cd(\s|$)/i.test(command))throw new Error('un plugin non può cambiare cartella.');
+const free=()=>{for(let n=1;n<=20;n++)if(![...running.values()].some(p=>p.tab===n))return n;throw new Error('tutti i terminali sono occupati.')};
+const name=plugin.split(HIDDEN).join(' ').slice(0,40),cwd=root;free();
+const r=await ask({message:'Il plugin “'+name+'” propone un comando. Eseguirlo?',buttons:['Annulla','Esegui'],
+detail:command+'\n\nCartella: '+cwd+'\n\nViene eseguito davvero sul tuo computer: può cambiare o cancellare file e usare internet. Se non lo capisci, premi Annulla.'});
+if(r!==1||!enabled||root!==cwd)return{cancelled:true};
+const tab=free();dirs.delete(tab);return{id:launch(tab,command,cwd),tab,cwd}});
 handle('terminal:input',({id,text}={})=>{const p=running.get(id);if(p&&typeof text==='string'&&text.length<=10000&&p.child.stdin.writable)p.child.stdin.write(text+'\n')});
 handle('terminal:stop',id=>{const p=running.get(id);if(p)killTree(p.child)});
 handle('terminal:revoke',id=>{allowed.delete(id);return status()});

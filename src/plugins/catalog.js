@@ -61,6 +61,27 @@ const TRANSLATE=head({name:'Traduci il codice con AI',description:'Riscrive il f
   await lime.files.write(nome === file.name ? 'tradotto-' + nome : nome, testo.replace(/^\s*\x60{3}\w*\n|\n\x60{3}\s*$/g, ''));
 });
 `;
+const SUMMARY=head({name:'Riassunto del progetto',description:'Copia negli appunti nome del progetto, branch e file cambiati.',category:'Git',icon:'Gi',permissions:['info','git:read','clipboard'],commands:['Copia il riassunto'],reasons:{info:'per il nome del progetto','git:read':'per il branch e i file cambiati',clipboard:'per copiare il riassunto'}})+String.raw`lime.command('Copia il riassunto', async () => {
+  const info = await lime.env.info();
+  const git = await lime.git.status();
+  const righe = ['Progetto: ' + info.project + ' (LIME ' + info.lime + ', ' + info.os + ')'];
+  if (!git) righe.push('Git non è attivo.');
+  else {
+    righe.push('Branch: ' + git.branch);
+    for (const f of git.changes) righe.push('- ' + f.name + ' (' + f.state + ')');
+    if (!git.changes.length) righe.push('Nessuna modifica.');
+  }
+  await lime.clipboard.write(righe.join('\n'));
+  await lime.ui.log(righe.join('\n'));
+});
+`;
+const VERSIONS=head({name:'Controlla Node e npm',description:'Propone i comandi per vedere le versioni di Node e npm sul tuo computer. Solo nell’app desktop.',category:'Sviluppo',icon:'>_',permissions:['terminal'],commands:['Controlla le versioni'],reasons:{terminal:'per proporre node --version e npm --version'}})+String.raw`lime.command('Controlla le versioni', async () => {
+  for (const comando of ['node --version', 'npm --version']) {
+    if (!await lime.terminal.propose(comando)) return lime.ui.log('Comando non eseguito.');
+  }
+  await lime.ui.log('Guarda la scheda Locale.');
+});
+`;
 const CATALOG=[{code:EXAMPLES['Conta righe'],category:'Produttività',icon:'#'},{code:EXAMPLES['Ordina righe'],category:'Produttività',icon:'↕'},{code:EXAMPLES['Spiega con AI'],category:'Intelligenza artificiale',icon:'AI'},
-{code:TODO},{code:STATS},{code:INDEX},{code:DOCS},{code:TESTS},{code:TRANSLATE}].map(x=>({...x,date:DATE}));
+{code:TODO},{code:STATS},{code:INDEX},{code:DOCS},{code:TESTS},{code:TRANSLATE},{code:SUMMARY},{code:VERSIONS}].map(x=>({...x,date:DATE}));
 export {CATALOG};

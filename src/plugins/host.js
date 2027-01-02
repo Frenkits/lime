@@ -8,11 +8,17 @@ import {route} from '../ai/core/router.js';
 import {pending,isBusy,propose} from '../ai/ai-engine.js';
 import {diffNodes} from '../ai/diff-manager.js';
 import {PAGE,SDK} from './sandbox.js';
-import {PERMISSIONS,RULES,parse} from './manifest.js';
+import {PERMISSIONS,RULES,choices,parse} from './manifest.js';
+import {proposeLocal} from '../terminal/local.js';
+import * as git from '../git/repo.js';
+import {desktop} from '../core/hosted.js';
+import {version as LIME} from '../../package.json';
 import * as registry from './registry.js';
 import {scan,SECTIONS} from './scanner.js';
 import * as pack from './package.js';
-const NEEDS={'files.list':'files:read','files.read':'files:read','editor.active':'files:read','files.write':'files:write','ai.ask':'ai'};
+const NEEDS={'files.list':'files:read','files.read':'files:read','editor.active':'files:read','files.write':'files:write','ai.ask':'ai','terminal.propose':'terminal','clipboard.write':'clipboard','env.info':'info','git.status':'git:read','git.log':'git:read'};
+const HIDDEN=/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]/;
+const system=()=>{const p=desktop()?.platform||navigator.userAgent;return/win32|Windows/.test(p)?'Windows':/darwin|Mac/.test(p)?'Mac':/linux|Linux/.test(p)?'Linux':'altro'};
 // Il tempo massimo si sceglie nelle impostazioni dei plugin; le prove possono accorciarlo.
 let limit=0;
 const running=new Map();
@@ -38,7 +44,7 @@ const report=scan(code,{origin,check,before:old||null,missing:registry.missing({
 const view=el('pre',code);view.style.cssText='max-height:30vh;overflow:auto';
 const diff=old&&old.code!==code?el('div','',null,'bd-text'):null;if(diff){diff.style.cssText='max-height:30vh;overflow:auto';diff.append(...diffNodes(old.code,code))}
 const selects={};const rules=m.permissions.map(p=>{const s=el('select','');s.ariaLabel='Permesso: '+short(p);
-for(const[v,l]of Object.entries(RULES))s.append(new Option(l,v));s.value=replaces&&old.permissions.includes(p)?registry.ruleOf(old,p):registry.defaultRule(p);selects[p]=s;
+for(const[v,l]of choices(p))s.append(new Option(l,v));s.value=replaces&&old.permissions.includes(p)?registry.ruleOf(old,p):registry.defaultRule(p);selects[p]=s;
 const box=el('div','',null,'card');box.append(el('span',(old&&!old.permissions.includes(p)?'NUOVO · ':'')+'• '+PERMISSIONS[p]),...(m.reasons[p]?[line('small','Motivo dichiarato: '+m.reasons[p])]:[]),s);return box});
 const back=el('input','');back.type='checkbox';const recover=el('label','');recover.append(back,' Recupera i dati e i permessi di quando l’avevi rimosso (controlla che sia lo stesso plugin)');
 const sure=el('input','');sure.type='checkbox';const warn=el('label','');warn.append(sure,' Ho letto i problemi e voglio installarlo lo stesso');
@@ -60,14 +66,30 @@ modal(el('small','Domanda del plugin “'+job.plugin.name+'”. Non scrivere pas
 const consent=(job,p)=>turn(job)(done=>modal(el('p','Il plugin “'+job.plugin.name+'” vuole '+short(p)+'.'),
 el('small',job.plugin.reasons?.[p]?'Motivo dichiarato: '+job.plugin.reasons[p]:'Il plugin non ha dichiarato il motivo.'),el('small','Comando: '+job.command),
 row(el('button','Nega',close),el('button','Consenti per questo comando',()=>done(true),'p'))));
-async function allowed(job,p){const{plugin}=job;if(!plugin.permissions.includes(p))throw new Error('permesso mancante: '+p);job.test?.used.add(p);
-const rule=registry.ruleOf(plugin,p);if(rule==='allow')return;
+async function allowed(job,p){const{plugin}=job;
+if(!plugin.permissions.includes(p))throw new Error('permesso mancante: '+p);if(job.test){job.test.used.add(p);return}
+const rule=registry.ruleOf(plugin,p);
+// Per il terminale "chiedi" è la finestra di sistema, che compare a ogni comando.
+if(rule==='allow'||p==='terminal'&&rule==='ask')return;
 const yes=rule==='ask'&&await(job.asked[p]??=consent(job,p));
 if(!yes){if(!job.refused.has(p)){job.refused.add(p);registry.log(plugin,'negato: '+short(p))}throw new Error('permesso negato: '+short(p))}}
 // Il plugin vede le proprie modifiche non ancora approvate; i file veri non cambiano.
 // Nella prova al posto del progetto c'è una copia.
 async function perform(job,op,a){const{plugin}=job,base=job.test?job.test.files:S.files,has=n=>typeof n==='string'&&(job.changes.has(n)||Object.hasOwn(base,n)),text=n=>job.changes.get(n)??base[n];
 if(Object.hasOwn(NEEDS,op))await allowed(job,NEEDS[op]);if(job.over)throw new Error('fermato.');
+if(op==='terminal.propose'){const c=typeof a[0]==='string'?a[0].trim():'';if(!c||c.length>300||HIDDEN.test(c))throw new Error('comando non valido: una riga, massimo 300 caratteri.');
+if(job.test){job.test.messages.push('comando proposto (nella prova non viene eseguito): '+c);return true}
+if(job.auto)throw new Error('un plugin avviato da un’automazione non può proporre comandi.');
+if(++job.commands>3)throw new Error('massimo 3 comandi proposti per volta.');
+const ran=await proposeLocal(plugin.name,c);registry.log(plugin,(ran?'comando eseguito: ':'comando annullato: ')+c);return ran}
+if(op==='clipboard.write'){const t=String(a[0]);if(!t||t.length>100000)throw new Error('testo vuoto o troppo lungo.');
+if(job.test){job.test.messages.push('copierebbe negli appunti: '+t.slice(0,500));return true}
+if(job.auto)throw new Error('un plugin avviato da un’automazione non può cambiare gli appunti.');
+try{await navigator.clipboard.writeText(t)}catch{throw new Error('non sono riuscito a scrivere negli appunti.')}
+emit('notice',plugin.name+' ha copiato negli appunti: “'+t.slice(0,60)+(t.length>60?'…':'')+'”');registry.log(plugin,'copiati '+t.length+' caratteri negli appunti');return true}
+if(op==='env.info')return{project:S.project.name,os:system(),lime:LIME,app:!!desktop()};
+if(op==='git.status'){if(!S.git)return null;const s=await git.status();return s.lost?null:{branch:s.branch,changes:s.changes.map(f=>({name:f.name,state:f.state}))}}
+if(op==='git.log'){if(!S.git)return null;const s=await git.status();return s.lost?null:s.log.map(c=>({id:c.oid.slice(0,7),message:c.message,author:c.author,date:new Date(c.time).toISOString()}))}
 if(op==='files.list')return[...new Set([...Object.keys(base),...job.changes.keys()])].sort();
 if(op==='files.read'){if(!has(a[0]))throw new Error('file non trovato: '+a[0]);return text(a[0])}
 if(op==='editor.active')return has(S.active)?{name:S.active,text:text(S.active)}:null;
@@ -91,17 +113,17 @@ if(pending()||isBusy()){registry.log(plugin,'modifiche non proposte: '+names);re
 emit('plugins:proposal');propose({note:'Modifiche proposte dal plugin “'+plugin.name+'” (comando “'+job.command+'”). Nessun file è ancora cambiato.',label:'Prima del plugin '+plugin.name,files,base:Object.fromEntries(files.map(f=>[f.name,S.files[f.name]]))});
 registry.log(plugin,'proposte modifiche a '+names);note('Console',plugin.name+' propone modifiche a '+names+': controllale in Attività AI.');ui.tab='Attività AI';bottom()}
 // Ogni comando parte in un ambiente nuovo, che viene distrutto alla fine.
-function run(id,command){const plugin=S.plugins[id];if(!plugin?.enabled||!plugin.commands.includes(command))return Promise.resolve(false);
+function run(id,command,{auto=false}={}){const plugin=S.plugins[id];if(!plugin?.enabled||!plugin.commands.includes(command))return Promise.resolve(false);
 if(running.has(id)){emit('notice',plugin.name+' è già in esecuzione.');return Promise.resolve(false)}
 const lacking=registry.missing(plugin);if(lacking.length){const why='mancano i plugin richiesti: '+lacking.join(', ');emit('notice',plugin.name+': '+why);ui.tab='Console';bottom();note('Console',plugin.name+': '+why);registry.log(plugin,'“'+command+'” non avviato: '+why);return Promise.resolve(false)}
 ui.tab='Console';bottom();
-return launch(id,plugin,command)}
+return launch(id,plugin,command,null,auto)}
 // Prova di un plugin non installato: copia dei file, AI finta, dati vuoti. Nel progetto non cambia niente.
 function tryOut(code,command){const m=parse(code);if(!m.commands.includes(command))return Promise.resolve(null);
 if(running.has('test')){emit('notice','C’è già una prova in corso.');return Promise.resolve(null)}
 return launch('test',{...m,code,data:{},rules:{}},command,{files:{...S.files},messages:[],used:new Set()})}
-function launch(id,plugin,command,test){return new Promise(done=>{const frame=el('iframe','');frame.sandbox='allow-scripts';frame.hidden=true;frame.className='plugin-box';frame.title='Plugin '+plugin.name;frame.srcdoc=PAGE;
-const job={plugin,command,test,changes:new Map(),asked:{},refused:new Set(),ai:0,pending:0,abort:new AbortController(),born:performance.now(),work:0,since:null,start:0};let timer;
+function launch(id,plugin,command,test,auto=false){return new Promise(done=>{const frame=el('iframe','');frame.sandbox='allow-scripts';frame.hidden=true;frame.className='plugin-box';frame.title='Plugin '+plugin.name;frame.srcdoc=PAGE;
+const job={plugin,command,test,auto,commands:0,changes:new Map(),asked:{},refused:new Set(),ai:0,pending:0,abort:new AbortController(),born:performance.now(),work:0,since:null,start:0};let timer;
 const end=error=>{if(job.over)return;job.over=true;if(job.dialog)close();clearTimeout(timer);removeEventListener('message',hear);frame.remove();job.abort.abort();running.delete(id);
 if(job.since!==null)job.work+=performance.now()-job.since;
 if(test){emit('plugins:changed');return done({ok:!error,error:error||'',ms:Math.round(job.work),messages:test.messages,used:[...test.used],files:error?[]:[...job.changes].filter(([n,t])=>test.files[n]!==t).map(([name,after])=>({name,before:test.files[name]??'',after}))})}
@@ -121,7 +143,7 @@ try{reply={t:'reply',id:d.id,value:await perform(job,String(d.op),Array.isArray(
 if(running.get(id)!==job)return;job.pending--;watch();post(reply)}};
 job.calls=0;job.stop=()=>end('fermato da te.');running.set(id,job);addEventListener('message',hear);watch();document.body.append(frame);side();emit('plugins:changed')})}
 const stop=id=>running.get(id)?.stop();
-const restart=id=>{const job=running.get(id);if(!job)return;job.stop();return run(id,job.command)};
+const restart=id=>{const job=running.get(id);if(!job)return;job.stop();return run(id,job.command,{auto:job.auto})};
 const isRunning=id=>running.has(id);
 const setLimit=ms=>limit=ms;
 export {tryOut,reportNodes,PERMISSIONS,RULES,parse,install,remove,run,stop,restart,isRunning,pluginBusy,setLimit};

@@ -1,15 +1,17 @@
 // I plugin installati: versioni, regole dei permessi, dati, registro. Qui non si esegue codice.
 import {S,persist} from '../core/state.js';
 import {emit} from '../core/event-bus.js';
-import {PERMISSIONS,RULES,NEED,parse} from './manifest.js';
+import {PERMISSIONS,RULES,choices,NEED,parse} from './manifest.js';
 S.plugins??={};S.pluginTrash??={};S.pluginSettings??={};
 const KEEP=3,LOG=30;
 const object=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
+const valid=(p,v)=>choices(p).some(([k])=>k===v);
 // Regole valide solo per i permessi che il plugin chiede; i nuovi prendono il valore indicato.
-const rulesFor=(permissions,old,fresh)=>Object.fromEntries(permissions.map(p=>[p,Object.hasOwn(RULES,old?.[p])?old[p]:typeof fresh==='function'?fresh(p):fresh]));
+const rulesFor=(permissions,old,fresh)=>Object.fromEntries(permissions.map(p=>[p,valid(p,old?.[p])?old[p]:typeof fresh==='function'?fresh(p):valid(p,fresh)?fresh:'deny']));
 // Chi aveva già installato un plugin aveva accettato tutto: resta così.
-const ruleOf=(plugin,p)=>plugin.rules?.[p]??'allow';
-const defaultRule=p=>Object.hasOwn(RULES,S.pluginSettings.defaults?.[p])?S.pluginSettings.defaults[p]:p==='ai'?'ask':'allow';
+const ruleOf=(plugin,p)=>valid(p,plugin.rules?.[p])?plugin.rules[p]:p==='terminal'?'deny':'allow';
+const FIRST={ai:'ask',clipboard:'ask',terminal:'deny'};
+const defaultRule=p=>valid(p,S.pluginSettings.defaults?.[p])?S.pluginSettings.defaults[p]:FIRST[p]||'allow';
 const seconds=()=>[10,20,60,120].includes(S.pluginSettings.seconds)?S.pluginSettings.seconds:20;
 function settings(change){Object.assign(S.pluginSettings,change);persist();emit('plugins:changed')}
 const newer=(a,b)=>{const x=a.split('.').map(Number),y=b.split('.').map(Number);for(let i=0;i<3;i++)if(x[i]!==y[i])return x[i]>y[i];return false};
@@ -51,7 +53,7 @@ if(!save(id,next))return false;log(next,'tornato alla versione '+m.version);emit
 function remove(id,{erase=false}={}){const x=S.plugins[id];if(!x)return;delete S.plugins[id];
 if(erase)delete S.pluginTrash[id];else S.pluginTrash[id]={data:x.data||{},rules:x.rules,author:x.author||''};
 persist();emit('plugins:changed')}
-function setRule(id,p,value){const x=S.plugins[id];if(!x||!x.permissions.includes(p)||!Object.hasOwn(RULES,value))return;x.rules={...rulesFor(x.permissions,x.rules,'allow'),[p]:value};log(x,'permesso “'+PERMISSIONS[p].split(' (')[0]+'”: '+RULES[value]);emit('plugins:changed')}
+function setRule(id,p,value){const x=S.plugins[id];if(!x||!x.permissions.includes(p)||!valid(p,value))return;x.rules={...rulesFor(x.permissions,x.rules,'allow'),[p]:value};log(x,'permesso “'+PERMISSIONS[p].split(' (')[0]+'”: '+RULES[value]);emit('plugins:changed')}
 const config=id=>{const x=S.plugins[id];return{limePluginConfig:1,plugin:id,name:x.name,version:x.version||'1.0.0',rules:rulesFor(x.permissions,x.rules,'allow'),data:x.data||{}}};
 function restoreConfig(id,c){const x=S.plugins[id];if(c?.limePluginConfig!==1)throw new Error('non è una configurazione di plugin.');
 if(c.plugin!==id)throw new Error('è la configurazione di un altro plugin ('+String(c.name).slice(0,40)+').');

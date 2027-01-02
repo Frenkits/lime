@@ -10,7 +10,7 @@ const PROBLEMS=[
 ['Nessun tentativo visibile di uscire dal recinto','Prova a raggiungere parti di LIME o del computer che non gli spettano',/\b(window|document|parent|top)\s*\.[a-zA-Z_]|\b(postMessage|indexedDB|localStorage|sessionStorage|limeDesktop|__proto__)\b|\bconstructor\s*\.\s*constructor\b/],
 ['Nessuna chiave o token scritto nel codice','Contiene quella che sembra una chiave o un token',KEY],
 ['Codice leggibile','Ha parti rese difficili da leggere',/[^\n]{2000,}|[A-Za-z0-9+/]{200,}|(\\x[0-9a-fA-F]{2}[^\n]{0,8}){12,}|(\\u[0-9a-fA-F]{4}[^\n]{0,8}){12,}|\b(atob|fromCharCode)\s*\(/]];
-const USES={'files:read':/\blime\s*\.\s*(files\s*\.\s*(read|list)|editor)\b/,'files:write':/\blime\s*\.\s*files\s*\.\s*write\b/,ai:/\blime\s*\.\s*ai\b/};
+const USES={'files:read':/\blime\s*\.\s*(files\s*\.\s*(read|list)|editor)\b/,'files:write':/\blime\s*\.\s*files\s*\.\s*write\b/,ai:/\blime\s*\.\s*ai\b/,terminal:/\blime\s*\.\s*terminal\b/,clipboard:/\blime\s*\.\s*clipboard\b/,info:/\blime\s*\.\s*env\b/,'git:read':/\blime\s*\.\s*git\b/};
 const short=p=>PERMISSIONS[p].split(' (')[0];
 // Le righe che sono solo un commento non si eseguono: non contano (le chiavi scritte lì invece sì).
 const clean=code=>code.replace(HEAD,m=>m.replace(/[^\n]/g,'')).replace(/^[ \t]*\/\/.*$/gm,'');
@@ -31,6 +31,9 @@ if(asks&&!uses)r.warnings.push('Chiede di '+short(p)+' ma non si vede dove lo us
 if(m.permissions.includes('ai')&&m.permissions.includes('files:read'))r.sensitive.push('Legge i file e usa l’AI: il loro contenuto può andare al modello, e uscire dal PC se è un provider online');
 else if(m.permissions.includes('ai'))r.sensitive.push('Usa il modello AI: può avere un costo');
 if(m.permissions.includes('files:write'))r.sensitive.push('Può proporre modifiche ai file (le approvi tu)');
+if(m.permissions.includes('terminal'))r.sensitive.push('Propone comandi veri per il tuo computer: un comando può cancellare file o usare internet'+(m.permissions.includes('files:read')?', e portare fuori il contenuto dei file':'')+'. Leggilo prima di eseguirlo');
+if(m.permissions.includes('clipboard'))r.sensitive.push('Cambia ciò che hai negli appunti: controlla prima di incollare, soprattutto in un terminale');
+if(m.permissions.includes('git:read'))r.sensitive.push('Vede la cronologia di Git, compresi i nomi degli autori');
 if(missing.length)r.warnings.push('Mancano i plugin richiesti: '+missing.join(', '));else if(m.requires.length)r.passed.push('Dipendenze presenti');
 if(before){const old=parse(before.code),added=m.permissions.filter(p=>!old.permissions.includes(p)),was=found(before.code);
 if(added.length)r.changes.push('Chiede permessi nuovi: '+added.map(short).join(', '));

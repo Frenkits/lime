@@ -10,7 +10,7 @@ import {scan} from './scanner.js';
 import {build as pack,myFingerprint} from './package.js';
 import * as registry from './registry.js';
 import {studioPage} from './studio.js';
-import {PERMISSIONS,RULES,CATEGORIES,parse} from './manifest.js';
+import {PERMISSIONS,choices,CATEGORIES,parse} from './manifest.js';
 import {CATALOG} from './catalog.js';
 import {STARTER} from './examples.js';
 const AREAS={explore:'Esplora',installed:'Installati',permissions:'Permessi',activity:'Attività',studio:'Developer Studio',settings:'Impostazioni'};
@@ -38,7 +38,7 @@ row(el('button','Annulla',close),el('button','Conferma',()=>{close();if(open===i
 const toggle=id=>{const x=S.plugins[id];x.enabled=!x.enabled;if(!x.enabled)stop(id);registry.log(x,x.enabled?'attivato':'disattivato');persist();emit('plugins:changed')};
 // Quando un plugin parte si torna al lavoro: lì si vedono messaggi e modifiche proposte.
 const start=(id,c)=>{closeCenter();run(id,c)};
-const rule=(id,p)=>select('Permesso: '+short(p)+' · '+S.plugins[id].name,Object.entries(RULES),registry.ruleOf(S.plugins[id],p),v=>registry.setRule(id,p,v));
+const rule=(id,p)=>select('Permesso: '+short(p)+' · '+S.plugins[id].name,choices(p),registry.ruleOf(S.plugins[id],p),v=>registry.setRule(id,p,v));
 function controls(id){const x=S.plugins[id],out=[];
 if(isRunning(id))out.push(el('button','Ferma',()=>stop(id),'p'),el('button','Riavvia',()=>restart(id)));else if(x.enabled)for(const c of x.commands)out.push(el('button','▶ '+c,()=>start(id,c),'p'));
 out.push(el('button',x.enabled?'Disattiva':'Attiva',()=>toggle(id)),el('button','Rimuovi',()=>askRemove(id,x)));return box('pc-actions',...out)}
@@ -101,7 +101,7 @@ function permissions(){const all=Object.entries(S.plugins);if(!all.length)return
 const table=el('table','',null,'pc-table'),head=el('tr','');head.append(el('th','Plugin'),...Object.keys(PERMISSIONS).map(p=>el('th',short(p))),el('th',''));table.append(head);
 for(const[id,x]of all){const tr=el('tr','');tr.append(el('td',x.name),...Object.keys(PERMISSIONS).map(p=>{const td=el('td','');td.append(x.permissions.includes(p)?rule(id,p):el('span','non chiesto',null,'pc-dim'));return td}));
 const td=el('td','');if(x.permissions.length)td.append(el('button','Revoca tutti',()=>x.permissions.forEach(p=>registry.setRule(id,p,'deny'))));tr.append(td);table.append(tr)}
-return[line('small','Le scelte valgono subito. I plugin non possono cambiarle.'),box('pc-scroll',table),line('small','Internet, terminale, Git e appunti non sono disponibili ai plugin.')]}
+return[line('small','Le scelte valgono subito. I plugin non possono cambiarle.'),box('pc-scroll',table),line('small','Internet non è disponibile ai plugin. Il terminale solo come proposta: ogni comando lo confermi tu.')]}
 const scrub=t=>redact(String(t)).replace(new RegExp(KEY.source,'g'),'***');
 // Il rapporto non contiene codice, dati dei plugin, chiavi o token.
 const report=()=>({limeDiagnostics:1,date:new Date().toISOString(),app:!!window.limeDesktop,plugins:Object.entries(S.plugins).map(([id,x])=>({name:x.name,version:version(x),author:x.author||'',state:state(id),permissions:x.rules||{},missing:registry.missing(x),
@@ -117,7 +117,7 @@ const studio=()=>studioPage({redraw:draw,leave:closeCenter,importer});
 function mine(){const s=line('small','…');myFingerprint().then(f=>s.textContent=f?'Impronta: '+f.slice(0,16)+'. Sta solo in questo computer: se cancelli i dati di LIME la perdi.':'Non ancora creata: nasce la prima volta che esporti un pacchetto firmato.').catch(()=>s.textContent='Non disponibile.');return s}
 function settings(){const trash=Object.keys(S.pluginTrash||{}).length;
 return[line('b','Scelta di partenza per i nuovi plugin'),line('small','La puoi sempre cambiare quando installi.'),
-...Object.keys(PERMISSIONS).map(p=>box('pc-setting',el('span',short(p)),select('Di partenza: '+short(p),Object.entries(RULES),registry.defaultRule(p),v=>registry.settings({defaults:{...S.pluginSettings.defaults,[p]:v}})))),
+...Object.keys(PERMISSIONS).map(p=>box('pc-setting',el('span',short(p)),select('Di partenza: '+short(p),choices(p),registry.defaultRule(p),v=>registry.settings({defaults:{...S.pluginSettings.defaults,[p]:v}})))),
 line('b','Tempo massimo'),box('pc-setting',el('span','Fermare un plugin che non risponde dopo'),select('Tempo massimo',[10,20,60,120].map(s=>[String(s),s+' secondi']),String(registry.seconds()),v=>registry.settings({seconds:+v}))),
 line('b','La tua chiave di firma'),mine(),
 line('b','Pulizia'),box('pc-actions',el('button','Svuota registro e tempi',()=>confirmBox('Cancellare il registro delle attività e i tempi di tutti i plugin?',registry.clearLogs)),

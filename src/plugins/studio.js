@@ -23,14 +23,17 @@ const TEMPLATES={
 'Vuoto':model('Cosa fa il plugin.',[],{},'Avvia',"  await lime.ui.log('Ciao dal plugin.');"),
 'Legge i file':model('Legge i file del progetto.',['files:read'],{'files:read':'per contare i file'},'Avvia',"  const file = await lime.files.list();\n  await lime.ui.log('Il progetto ha ' + file.length + ' file.');"),
 'Propone una modifica':model('Aggiunge un commento al file attivo.',['files:read','files:write'],{'files:read':'per leggere il file attivo','files:write':'per proporre la modifica'},'Avvia',"  const file = await lime.editor.active();\n  if (!file) return lime.ui.notify('Apri prima un file.');\n  await lime.files.write(file.name, '// Rivisto\\n' + file.text);"),
-'Usa l’AI':model('Chiede al modello di riassumere il file attivo.',['files:read','ai'],{'files:read':'per leggere il file attivo','ai':'il file viene mandato al modello scelto'},'Avvia',"  const file = await lime.editor.active();\n  if (!file) return lime.ui.notify('Apri prima un file.');\n  await lime.ui.log(await lime.ai.ask('Riassumi questo file:\\n' + file.text));")};
+'Usa l’AI':model('Chiede al modello di riassumere il file attivo.',['files:read','ai'],{'files:read':'per leggere il file attivo','ai':'il file viene mandato al modello scelto'},'Avvia',"  const file = await lime.editor.active();\n  if (!file) return lime.ui.notify('Apri prima un file.');\n  await lime.ui.log(await lime.ai.ask('Riassumi questo file:\\n' + file.text));"),
+'Propone un comando':model('Propone di controllare la versione di Node.',['terminal'],{terminal:'per controllare la versione di Node'},'Avvia',"  const avviato = await lime.terminal.propose('node --version');\n  await lime.ui.log(avviato ? 'Comando avviato: guarda la scheda Locale.' : 'Comando non eseguito.');")};
 const DOCS=`INTESTAZIONE (in cima al file, è un JSON)
 /* lime-plugin {"name":"Nome","version":"1.0.0","commands":["Avvia"]} */
   name        obbligatorio, massimo 40 caratteri
   commands    obbligatorio, da 1 a 10 nomi
   version     come 1.0.0          author, description, changelog
   category    una delle categorie  icon  uno o due caratteri
-  permissions files:read, files:write, ai
+  permissions files:read, files:write, ai,
+              terminal, clipboard, info, git:read
+              (terminal e ai non si possono chiedere insieme)
   reasons     perché chiedi ogni permesso
   requires    altri plugin necessari, per esempio ["Conta righe>=1.0.0"]
   apiVersion  versione di queste funzioni: oggi è 1
@@ -45,9 +48,17 @@ FUNZIONI
   lime.ui.ask(domanda)                   risposta, o null
   lime.ai.ask(testo)                     massimo 5 per comando    ai
   lime.storage.get(chiave) / set(chiave, valore)   50 KB in tutto
+  lime.terminal.propose(comando)         PROPONE un comando       terminal
+                                         risponde true o false: l’uscita non la vedi
+  lime.clipboard.write(testo)            copia negli appunti      clipboard
+  lime.env.info()                        {project, os, lime, app} info
+  lime.git.status() / log()              null se Git non c’è      git:read
 
 LIMITI
-  Niente internet, pagina, localStorage, chiavi o terminale.
+  Niente internet, pagina, localStorage o chiavi.
+  Il terminale esiste solo nell’app, acceso da te: ogni comando (una riga,
+  massimo 300 caratteri, 3 per volta) lo confermi. Mai da un’automazione,
+  che non può nemmeno cambiare gli appunti.
   Un comando che non risponde viene fermato. Massimo 100 KB di codice.`;
 const download=(name,text,type)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 const slug=n=>n.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,'')||'plugin';

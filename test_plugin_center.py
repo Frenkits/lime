@@ -22,7 +22,7 @@ try:
     open_=lambda:(g.click('#views >> text=Plugin'),g.click('#side button:has-text("Apri Plugin Center")'))
     open_();ok('si apre dalla scheda Plugin',visible())
     ok('sei aree',g.locator('#pcenter .pc-nav button').all_inner_texts()==['Esplora','Installati','Permessi','Attività','Developer Studio','Impostazioni'])
-    ok('catalogo locale e dichiarato',g.locator('#pcenter .pc-card').count()==9 and 'non scarica niente' in page())
+    ok('catalogo locale e dichiarato',g.locator('#pcenter .pc-card').count()==11 and 'non scarica niente' in page())
     del net[:]
     g.fill('#pcenter input[type=search]','todo');ok('ricerca',g.locator('#pcenter .pc-card').count()==1);g.fill('#pcenter input[type=search]','')
     g.select_option('#pcenter select[aria-label=Categoria]','Intelligenza artificiale');ok('filtro per categoria',g.locator('#pcenter .pc-card').count()==4);g.select_option('#pcenter select[aria-label=Categoria]','')

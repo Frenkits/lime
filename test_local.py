@@ -92,6 +92,28 @@ try:
     term('echo x > intruso.txt');g.wait_for_timeout(500);term('npm -v');g.wait_for_timeout(500)
     ok('il terminale Sandbox resta isolato',not os.path.exists(os.path.join(work,'intruso.txt')) and seen()==[])
 
+    # --- comandi proposti da un plugin ---
+    def plugin(name,command):return '/* lime-plugin '+json.dumps({'name':name,'permissions':['terminal'],'commands':['Vai']})+' */\n'+"lime.command('Vai', async () => { try { await lime.ui.log('esito '+await lime.terminal.propose("+json.dumps(command)+")) } catch (e) { await lime.ui.log(e.message) } });"
+    def install(name,command):
+        g.click('#views >> text=Plugin');g.set_input_files('#side input[type=file]',files=[{'name':'x.js','mimeType':'text/javascript','buffer':plugin(name,command).encode()}]);g.wait_for_selector('dialog[open]')
+        g.select_option('dialog select','ask');g.click('dialog button:has-text("Installa plugin")')
+    def usa(name,text):
+        g.click('#views >> text=Plugin');g.click('#btabs button:text-is("Console")');g.evaluate("document.querySelector('#out').replaceChildren()")
+        g.locator('#side .card',has_text=name).first.locator('button',has_text='▶ Vai').click();g.wait_for_function("!document.querySelector('iframe.plugin-box')",timeout=30000)
+        g.click('#btabs button:text-is("Console")');g.wait_for_function("t=>document.querySelector('#out').innerText.includes(t)",arg=text)
+    install('Propone','echo dal-plugin > plugin.txt && echo fatto-dal-plugin')
+    script([0],reset=True);usa('Propone','esito false');d=seen()[-1]
+    ok('plugin: la finestra di sistema mostra comando, cartella e rischio, con Annulla predefinito','Propone' in d['message'] and d['detail'].startswith('echo dal-plugin > plugin.txt && echo fatto-dal-plugin\n\nCartella: '+work) and 'usare internet' in d['detail'] and d['buttons']==['Annulla','Esegui'] and d['defaultId']==0)
+    ok('plugin: annullando non parte',not os.path.exists(os.path.join(work,'plugin.txt')))
+    script([1],reset=True);usa('Propone','esito true');g.wait_for_timeout(800);ok('plugin: con Esegui parte davvero',open(os.path.join(work,'plugin.txt')).read().strip()=='dal-plugin')
+    g.click('#btabs button:text-is("Locale")');wait('fatto-dal-plugin');ok('plugin: comando e uscita si vedono nella scheda Locale','(proposto dal plugin “Propone”)' in out())
+    n=len(seen());script([0]);usa('Propone','esito false');ok('plugin: chiede ogni volta',len(seen())==n+1)
+    install('Cambia','cd sotto');script([1],reset=True);usa('Cambia','non può cambiare cartella');ok('plugin: niente cd',seen()==[])
+    ok('anche il sistema rifiuta comandi non validi',g.evaluate("Promise.all(['a\\nb','a\\u202eb','x'.repeat(301),'cd ..'].map(c=>limeDesktop.terminal.propose('x',c).then(()=>false,()=>true))).then(r=>r.every(Boolean))") and seen()==[])
+    g.click('#btabs button:text-is("Locale")');g.wait_for_selector('.loc-in');g.click('.loc button:text-is("Spegni")');g.wait_for_selector('.loc >> text=Terminale Locale spento')
+    script([1],reset=True);usa('Propone','è spento');ok('plugin: a terminale spento niente',seen()==[])
+    script([1,2]);g.click('#btabs button:text-is("Locale")');g.click('.loc button:text-is("Attiva il Terminale Locale")');g.wait_for_selector('.loc-in')
+
     # --- spegnimento ---
     tab();g.wait_for_selector('.loc-in');clear();cmd('sleep 303',1);g.wait_for_timeout(500);g.click('.loc button:text-is("Spegni")');g.wait_for_selector('.loc >> text=Terminale Locale spento');g.wait_for_timeout(1500);ok('spegnendolo i processi si chiudono',not alive('sleep 303'))
     script([1,2]);g.click('.loc button:text-is("Attiva il Terminale Locale")');g.wait_for_selector('.loc-in');cmd('sleep 304');g.wait_for_timeout(500);g.reload();g.wait_for_selector('#ed.mon .view-lines');g.wait_for_timeout(1500)

@@ -70,7 +70,7 @@ Nel pannello in basso ci sono due terminali distinti: **Terminale** è la Sandbo
 - **+** apre altri terminali; sotto c'è l'elenco dei processi attivi. **Permessi** mostra i comandi consentiti e li revoca. **Strumenti** dice quali tra node, npm, python, pip e git sono installati.
 - `cd` si muove solo dentro la cartella scelta. I comandi invece, una volta confermati, hanno i permessi del tuo utente: la cartella è il punto di partenza, non una gabbia.
 - Chiudendo l'app, ricaricandola o premendo **Spegni** i programmi vengono chiusi, i permessi cancellati e il terminale torna spento.
-- AI, plugin, automazioni, anteprima e codice Python non possono usarlo.
+- AI, automazioni, anteprima e codice Python non possono usarlo. Un plugin può solo **proporre** un comando (vedi [Plugin](#plugin)): lo confermi tu ogni volta.
 - Non è un terminale completo: i programmi a tutto schermo (editor testuali, menu con le frecce) non funzionano. Usa le opzioni senza domande, per esempio `npm init -y`.
 - I file della cartella non compaiono nell'Explorer di LIME: arriveranno con il collegamento alle cartelle (fase 3).
 
@@ -245,7 +245,7 @@ I plugin aggiungono comandi a LIME. Si gestiscono dalla scheda **Plugin**; i com
 ### Plugin Center
 **Plugin → Apri Plugin Center** (o **Comandi → Plugin Center**).
 
-- **Esplora**: il catalogo incluso nell'app (9 plugin), con ricerca, categorie, ordinamento e scheda di dettaglio. Non scarica niente da internet; recensioni e negozio online non ci sono.
+- **Esplora**: il catalogo incluso nell'app (11 plugin), con ricerca, categorie, ordinamento e scheda di dettaglio. Non scarica niente da internet; recensioni e negozio online non ci sono.
 - **Installati**: stato (attivo, disattivato, in esecuzione, con errori, mancano dipendenze), filtri, attiva, disattiva, ferma, riavvia, rimuovi e pagina di dettaglio con permessi, versioni, tempi, errori, attività e configurazione.
 - **Permessi**: tutti i plugin in una tabella, con **Revoca tutti**.
 - **Attività**: problemi, tempi, registro e **rapporto diagnostico** senza codice, dati, chiavi o token. La memoria del singolo plugin non si può misurare.
@@ -289,8 +289,19 @@ lime.command('Saluta', async () => {
 | `lime.ai.ask(testo)` (massimo 5 per comando) | `ai` |
 | `lime.ui.log`, `notify`, `ask` | nessuno |
 | `lime.storage.get(chiave)`, `set(chiave, valore)` (50 KB) | nessuno |
+| `lime.terminal.propose(comando)`: risponde solo `true` o `false` | `terminal` |
+| `lime.clipboard.write(testo)` (non può leggere gli appunti) | `clipboard` |
+| `lime.env.info()`: progetto, sistema operativo, versione | `info` |
+| `lime.git.status()`, `log()`: sola lettura | `git:read` |
 
-**Sicurezza:** il plugin gira in un ambiente separato, senza accesso alla pagina, ai dati salvati, alle chiavi API o a internet. I permessi vengono controllati da LIME. Applicando le modifiche proposte viene prima creato uno snapshot. Se si blocca, viene fermato dopo 20 secondi (il tempo si cambia nelle impostazioni). Installa comunque solo codice di cui ti fidi: con i permessi concessi può leggere o cambiare i tuoi file.
+### Comandi proposti da un plugin
+- Il permesso è **negato in partenza** e non esiste "Consenti sempre". Solo nell'app desktop, con il Terminale Locale acceso da te.
+- A ogni comando una finestra di sistema mostra il testo intero e la cartella: parte solo se premi **Esegui**. Il plugin non vede l'uscita.
+- Una riga, massimo 300 caratteri, 3 comandi per volta. Nella **Prova** del Developer Studio il comando viene solo mostrato.
+- Un plugin non può chiedere insieme il terminale e l'AI, e da un'automazione non può proporre comandi né cambiare gli appunti.
+- **Attenzione:** un comando eseguito è un comando vero. Può cancellare file o usare internet, anche se il plugin da solo non può.
+
+**Sicurezza:** il plugin gira in un ambiente separato, senza accesso alla pagina, ai dati salvati, alle chiavi API o a internet (un comando che confermi nel terminale, invece, sì). I permessi vengono controllati da LIME. Applicando le modifiche proposte viene prima creato uno snapshot. Se si blocca, viene fermato dopo 20 secondi (il tempo si cambia nelle impostazioni). Installa comunque solo codice di cui ti fidi: con i permessi concessi può leggere o cambiare i tuoi file.
 
 ## Eseguire il codice
 

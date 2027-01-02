@@ -41,7 +41,7 @@ if(s.t==='ai'){const p=expand(c,s.prompt);return p.trim()?useAi(c,p):say(c,'rich
 if(s.t==='commit'){if(!S.git)return say(c,'Git non è attivo in questo progetto: nessun commit.');try{await commit(expand(c,s.message),{all:true});say(c,'commit creato')}catch(e){say(c,'commit non fatto: '+e.message)}return}
 if(s.t==='call'){const other=S.autos.find(a=>a.name===s.flow);if(!other)return say(c,'automazione “'+s.flow+'” non trovata');
 if(++c.depth>5)throw new Error('le automazioni si richiamano tra loro.');await list(c,other.steps);c.depth--;return}
-if(s.t==='plugin'){c.plugin=s.id;const ok=await runPlugin(s.id,s.command);c.plugin=null;if(!ok){c.errors.push('plugin non riuscito');say(c,'il comando “'+s.command+'” non è riuscito (plugin assente, disattivato o in errore)')}else say(c,'eseguito il comando “'+s.command+'”');return}
+if(s.t==='plugin'){c.plugin=s.id;const ok=await runPlugin(s.id,s.command,{auto:true});c.plugin=null;if(!ok){c.errors.push('plugin non riuscito');say(c,'il comando “'+s.command+'” non è riuscito (plugin assente, disattivato o in errore)')}else say(c,'eseguito il comando “'+s.command+'”');return}
 if(s.t==='stop'){say(c,'fermata dal blocco “Ferma qui”');throw new Stop()}}
 async function list(c,steps){for(const s of steps||[])await step(c,s)}
 async function runAuto(a,n=S.active,{auto=false}={}){if(a.ext&&!n.endsWith(a.ext))return false;

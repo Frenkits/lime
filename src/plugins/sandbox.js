@@ -14,6 +14,10 @@ files:Object.freeze({list:()=>call('files.list'),read:name=>call('files.read',na
 editor:Object.freeze({active:()=>call('editor.active')}),
 ui:Object.freeze({log:m=>call('ui.log',String(m)),notify:m=>call('ui.notify',String(m)),ask:q=>call('ui.ask',String(q))}),
 ai:Object.freeze({ask:text=>call('ai.ask',String(text))}),
+terminal:Object.freeze({propose:command=>call('terminal.propose',String(command))}),
+clipboard:Object.freeze({write:text=>call('clipboard.write',String(text))}),
+env:Object.freeze({info:()=>call('env.info')}),
+git:Object.freeze({status:()=>call('git.status'),log:()=>call('git.log')}),
 storage:Object.freeze({get:key=>call('storage.get',String(key)),set:(key,value)=>call('storage.set',String(key),value)})})})();
 `;
 export {PAGE,SDK};
