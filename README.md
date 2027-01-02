@@ -47,8 +47,8 @@ La stessa LIME, come programma per computer. La versione web resta com'è.
 **Ottenere il programma di installazione**
 1. Pubblica le modifiche su GitHub.
 2. Crea un tag (`git tag v1.2.0`, poi `git push origin v1.2.0`) oppure apri **Actions → App desktop → Run workflow**. Prima vengono eseguite le prove: se una fallisce (dopo un secondo tentativo), il programma non viene creato.
-3. Quando è finito (spunta verde), apri l'esecuzione e in fondo, tra gli **Artifacts**, scarica **LIME-Windows** (oppure Linux o Mac).
-4. Apri lo zip e avvia `LIME-Setup-1.1.1.exe` (il numero è quello di `package.json`).
+3. Quando è finito (spunta verde): con un **tag** gli installer compaiono nella pagina **Releases** del repository, da scaricare direttamente. Con **Run workflow** non si pubblica niente: sono tra gli **Artifacts**, in fondo all'esecuzione.
+4. Avvia il file `LIME-Setup-….exe` (il numero è quello di `package.json`, che deve essere uguale al tag).
 
 Il programma non è firmato con un certificato: Windows può mostrare "Windows ha protetto il PC". Premi **Ulteriori informazioni → Esegui comunque** solo se il file viene dal tuo repository.
 
@@ -56,7 +56,9 @@ Il programma non è firmato con un certificato: Windows può mostrare "Windows h
 
 **Chiavi:** nell'app, in **AI → Provider**, puoi scegliere **Ricorda su questo computer**: restano cifrate dal sistema operativo. **Dimentica tutte** le cancella.
 
-**Differenze dal web:** non ci sono ancora gli aggiornamenti automatici (si installa la versione nuova sopra la vecchia) nell'anteprima `prompt()` non è disponibile.
+**Aggiornamenti:** all'avvio e una volta al giorno l'app chiede a GitHub il numero dell'ultima versione. Se ce n'è una più nuova compare **Aggiorna** in alto, che apre la pagina di download nel browser: scarichi e installi sopra la vecchia. LIME non scarica e non installa niente da solo e non manda file né chiavi (GitHub vede la richiesta e il tuo indirizzo IP). Si spegne dal menu **App**.
+
+**Differenze dal web:** nell'anteprima `prompt()` non è disponibile.
 
 ### Terminale Locale
 

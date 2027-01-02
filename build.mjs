@@ -1,5 +1,5 @@
 import {buildSync} from 'esbuild';import fs from 'fs';import {createHash} from 'crypto';
-const bundle=v=>buildSync({entryPoints:['src/main.js'],bundle:true,format:'iife',write:false,charset:'utf8',define:{__VERSION__:JSON.stringify(v)}}).outputFiles[0].text;
+const bundle=v=>buildSync({entryPoints:['src/main.js'],bundle:true,format:'iife',write:false,charset:'utf8',define:{__VERSION__:JSON.stringify(v),__APP__:JSON.stringify(JSON.parse(fs.readFileSync('package.json','utf8')).version)}}).outputFiles[0].text;
 const css=fs.readFileSync('src/styles.css','utf8'),src=fs.readFileSync('index.html','utf8');
 // L'analizzatore di Architecture Map gira in un worker, anche offline.
 const worker=buildSync({entryPoints:['src/architecture/worker.js'],bundle:true,minify:true,format:'iife',write:false,charset:'utf8',logLevel:'error'}).outputFiles[0].text;

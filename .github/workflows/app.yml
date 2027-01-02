@@ -1,6 +1,7 @@
 # Crea l'app desktop per Windows, Linux e Mac, solo se le prove passano.
 # Si avvia con un tag (git tag v1.2.0) o a mano (Actions > App desktop > Run workflow).
-# Non pubblica niente: i programmi di installazione restano tra gli "Artifacts" dell'esecuzione.
+# Con un tag, se le prove passano e le tre app si creano, pubblica gli installer nella pagina Releases.
+# Avviato a mano non pubblica niente: restano tra gli "Artifacts" dell'esecuzione.
 name: App desktop
 on:
   workflow_dispatch:
@@ -20,6 +21,9 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
+      # Il tag deve dire la stessa versione dell'app, altrimenti l'avviso di aggiornamento sbaglierebbe.
+      - if: github.ref_type == 'tag'
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
       - run: npm ci
       - run: pip install playwright==1.63.0 pillow
       - run: playwright install --with-deps chromium
@@ -54,3 +58,23 @@ jobs:
           name: ${{ matrix.nome }}
           path: ${{ matrix.file }}
           if-no-files-found: error
+  pubblica:
+    needs: app
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Solo questo passaggio può scrivere: crea la Release.
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: file
+          merge-multiple: true
+      - run: gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "LIME ${GITHUB_REF_NAME#v}" --generate-notes
+      - run: gh release upload "$GITHUB_REF_NAME" file/* --clobber
+      # Diventa visibile (e LIME avvisa) solo quando tutti i file ci sono.
+      - run: gh release edit "$GITHUB_REF_NAME" --draft=false --latest
